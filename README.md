@@ -245,3 +245,20 @@ player flow on Android, iOS, and web.
    the expansion still shows corn. Harvest corn and verify both items are
    available in the market. Sign in on another platform and confirm that
    the empty plots, inventory, and wallet match.
+
+### Phase 4 release acceptance
+
+Use the API with migration 000016 applied. On the same account across
+Android, iOS, and web:
+
+1. Buy a goat and a chicken. Feed each one wheat. Leave the game during
+   production, then return to collect milk and eggs. Verify the stock
+   and coin balance after selling one of each.
+2. Buy another chicken of the opposite sex. Breed the pair, collect the
+   offspring, and open its **Family tree**. Confirm both parent records
+   are present after signing in on another platform. Verify that the
+   offspring shows its maturity countdown and that the breeding panel
+   rejects a pair with shared ancestry.
+3. Buy the grain mill. Start a batch using two wheat and collect the
+   flour when ready. Sell the flour and confirm the updated inventory
+   and balance on another platform.

@@ -74,6 +74,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("capacity", Required = Required.Always)]
         public int Capacity { get; private set; }
 
+        [JsonProperty("productPrices")]
+        public System.Collections.Generic.Dictionary<string, int> ProductPrices { get; private set; }
+
         [JsonProperty("breeding")]
         public FarmBreeding Breeding { get; private set; }
     }
@@ -231,6 +234,8 @@ namespace FarmLand.Empire.Networking
         public static FarmCommand BuyMill(int revision) => new FarmCommand("buy_mill", revision);
         public static FarmCommand StartMilling(int revision) => new FarmCommand("start_milling", revision);
         public static FarmCommand CollectFlour(int revision) => new FarmCommand("collect_flour", revision);
+        public static FarmCommand SellAnimalProduct(int revision, bool milk) =>
+            new FarmCommand(milk ? "sell_milk" : "sell_eggs", revision);
         public static FarmCommand SellFlour(int revision) => new FarmCommand("sell_flour", revision);
 
         [JsonProperty("species", NullValueHandling = NullValueHandling.Ignore)]

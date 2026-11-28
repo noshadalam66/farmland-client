@@ -10,6 +10,9 @@ namespace FarmLand.Empire.Prototype
     {
         private Foldout livestockPanel;
         private Label livestockSummary;
+        private Button sellMilk;
+        private Button sellEggs;
+        private readonly Dictionary<Guid, HashSet<Guid>> animalAncestry = new Dictionary<Guid, HashSet<Guid>>();
         private ScrollView animalList;
         private FarmAnimal[] displayedAnimals;
         private Foldout pedigreePanel;
@@ -25,6 +28,10 @@ namespace FarmLand.Empire.Prototype
             controls.Add(livestockPanel);
             livestockSummary = new Label();
             livestockPanel.Add(livestockSummary);
+            sellMilk = new Button(() => SellAnimalProduct("milk"));
+            sellEggs = new Button(() => SellAnimalProduct("eggs"));
+            livestockPanel.Add(sellMilk);
+            livestockPanel.Add(sellEggs);
             animalPurchases.Clear();
             foreach (string species in new[] { "goat", "chicken" })
             {
@@ -60,6 +67,8 @@ namespace FarmLand.Empire.Prototype
             livestockSummary.text = canProduce
                 ? $"{livestock.Animals.Length}/{livestock.Capacity} animals · Milk: {farm.Inventory.Milk} · Eggs: {farm.Inventory.Eggs}"
                 : $"{livestock.Animals.Length}/{livestock.Capacity} animals";
+            RenderAnimalSale(sellMilk, "milk", canAct);
+            RenderAnimalSale(sellEggs, "eggs", canAct);
             foreach (var entry in animalPurchases)
             {
                 int price = livestock.Prices.TryGetValue(entry.Key, out int cost) ? cost : 0;
@@ -75,11 +84,13 @@ namespace FarmLand.Empire.Prototype
             {
                 bool fed = row.Animal.ProductReadyAt.HasValue;
                 double remaining = fed ? (row.Animal.ProductReadyAt.Value - farm.ServerTime).TotalSeconds - elapsed : 0;
-                row.Status.text = !canProduce ? string.Empty : !fed ? "Needs feed"
+                double maturity = AnimalMaturityRemaining(row.Animal, elapsed);
+                row.Status.text = !canProduce ? string.Empty : !fed
+                    ? (maturity > 0 ? $"Matures in {Math.Ceiling(maturity)}s" : "Needs feed")
                     : remaining > 0 ? $"Ready in {Math.Ceiling(remaining)}s" : "Ready to collect";
                 row.Action.style.display = canProduce ? DisplayStyle.Flex : DisplayStyle.None;
                 row.Action.text = fed ? "Collect product" : "Feed · 1 wheat";
-                row.Action.SetEnabled(canAct && (fed ? remaining <= 0 : farm.Inventory.Wheat > 0));
+                row.Action.SetEnabled(canAct && (fed ? remaining <= 0 : maturity <= 0 && farm.Inventory.Wheat > 0));
             }
         }
 
@@ -89,6 +100,15 @@ namespace FarmLand.Empire.Prototype
             Guid? previousSecond = AnimalAt(displayedAnimals, secondParent.index)?.AnimalId;
             Guid? selectedAnimal = AnimalAt(displayedAnimals, pedigreeAnimal.index)?.AnimalId;
             displayedAnimals = animals;
+            animalAncestry.Clear();
+            var roster = new Dictionary<Guid, FarmAnimal>();
+            foreach (FarmAnimal animal in animals) roster.Add(animal.AnimalId, animal);
+            foreach (FarmAnimal animal in animals)
+            {
+                var ancestors = new HashSet<Guid>();
+                RecordAncestors(animal.AnimalId, roster, ancestors);
+                animalAncestry.Add(animal.AnimalId, ancestors);
+            }
             pedigreeAnimal.choices = new List<string>(Array.ConvertAll(animals, AnimalLabel));
             int selectedIndex = Array.FindIndex(animals, animal => animal.AnimalId == selectedAnimal);
             pedigreeAnimal.SetValueWithoutNotify(animals.Length == 0
@@ -152,6 +172,41 @@ namespace FarmLand.Empire.Prototype
                 AddPedigreeBranch(branch, roster, shown, animal.FatherId.Value, "Father");
         }
 
+        private static void RecordAncestors(Guid id, Dictionary<Guid, FarmAnimal> roster, HashSet<Guid> ancestors)
+        {
+            if (!ancestors.Add(id) || !roster.TryGetValue(id, out FarmAnimal animal)) return;
+            if (animal.MotherId.HasValue) RecordAncestors(animal.MotherId.Value, roster, ancestors);
+            if (animal.FatherId.HasValue) RecordAncestors(animal.FatherId.Value, roster, ancestors);
+        }
+
+        private double AnimalMaturityRemaining(FarmAnimal animal, double elapsed) =>
+            animal.MatureAt.HasValue ? (animal.MatureAt.Value - farm.ServerTime).TotalSeconds - elapsed : 0;
+
+        private int AnimalSalePrice(string product)
+        {
+            var prices = farm?.Livestock?.ProductPrices;
+            return prices != null && prices.TryGetValue(product, out int price) ? price : 0;
+        }
+
+        private int AnimalStock(string product) =>
+            (product == "milk" ? farm.Inventory.Milk : farm.Inventory.Eggs).GetValueOrDefault();
+
+        private void RenderAnimalSale(Button button, string product, bool canAct)
+        {
+            int price = AnimalSalePrice(product);
+            button.style.display = price > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (price <= 0) return;
+            button.text = $"Sell {product} · {price} coins";
+            button.SetEnabled(canAct && AnimalStock(product) > 0);
+        }
+
+        private void SellAnimalProduct(string product)
+        {
+            if (busy || reloadRequired || pending != null || AnimalSalePrice(product) <= 0 || AnimalStock(product) <= 0) return;
+            pending = FarmCommand.SellAnimalProduct(farm.Revision, product == "milk");
+            StartCoroutine(Run(pending));
+        }
+
         private void BuyAnimal(string species)
         {
             FarmLivestock livestock = farm?.Livestock;
@@ -170,7 +225,8 @@ namespace FarmLand.Empire.Prototype
                 !farm.Inventory.Milk.HasValue || !farm.Inventory.Eggs.HasValue) return;
 
             bool collect = animal.ProductReadyAt.HasValue;
-            if (!collect && farm.Inventory.Wheat < 1) return;
+            double elapsed = Time.realtimeSinceStartupAsDouble - receivedAt;
+            if (!collect && (farm.Inventory.Wheat < 1 || AnimalMaturityRemaining(animal, elapsed) > 0)) return;
             if (collect && (animal.ProductReadyAt.Value - farm.ServerTime).TotalSeconds >
                 Time.realtimeSinceStartupAsDouble - receivedAt) return;
             pending = FarmCommand.CareForAnimal(farm.Revision, animal.AnimalId, collect);

@@ -542,6 +542,8 @@ namespace FarmLand.Empire.Prototype
                 "parcel_already_owned" => "The expansion is already owned.",
                 "parcel_not_owned" => "Buy the expansion before planting there.",
                 "livestock_capacity" => "The livestock pen is full.",
+                "animal_not_mature" => "Wait for the animal to mature before feeding it for production.",
+                "insufficient_animal_product" => "There is no stock left to sell.",
                 "animal_not_owned" => "That animal is unavailable.",
                 "animal_already_fed" => "Collect its product before feeding again.",
                 "animal_not_fed" => "Feed the animal to start production.",
