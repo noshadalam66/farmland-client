@@ -88,6 +88,7 @@ namespace FarmLand.Empire.Prototype
             {
                 "wheat" => farm.Inventory.Wheat,
                 "flour" => farm.Inventory.Flour.GetValueOrDefault(),
+                "bread" => farm.Inventory.Bread.GetValueOrDefault(),
                 "milk" => farm.Inventory.Milk.GetValueOrDefault(),
                 _ => 0,
             };

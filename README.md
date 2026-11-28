@@ -262,3 +262,19 @@ Android, iOS, and web:
 3. Buy the grain mill. Start a batch using two wheat and collect the
    flour when ready. Sell the flour and confirm the updated inventory
    and balance on another platform.
+
+### Phase 5 release acceptance
+
+Use the API with migration 000017 applied.
+
+1. Buy a grain mill and use it to produce flour. Collect milk and eggs from
+   livestock. Check the totals in **Warehouse inventory**.
+2. Buy the bakery and start a batch. Verify that each ingredient decreases
+   by one. Reopen the same account on another platform and confirm the
+   saved batch countdown. Collect one loaf when the batch finishes.
+3. Sell the loaf and confirm the bread and wallet balances. Produce another
+   loaf and, with five town residents, fulfil the bread supply order.
+   Verify that the order is marked filled and cannot pay out twice.
+4. Fill starter bread storage, finish another batch, and verify that it
+   stays ready until storage is freed or upgraded. Purchase the upgrade
+   and confirm the increased capacity from another platform.
