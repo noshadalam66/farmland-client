@@ -64,7 +64,7 @@ namespace FarmLand.Empire.Prototype
             }
 
             string problem = PairProblem(livestock, elapsed);
-            breedingStatus.text = problem ?? "The server checks ancestry before starting.";
+            breedingStatus.text = problem ?? "This pair is ready to breed.";
             breedingAction.text = "Start breeding";
             breedingAction.SetEnabled(canAct && problem == null);
         }
@@ -80,8 +80,10 @@ namespace FarmLand.Empire.Prototype
                 string.IsNullOrEmpty(first.Sex) || string.IsNullOrEmpty(second.Sex))
                 return "Select two animals of the same species and opposite sexes.";
 
-            DateTimeOffset now = farm.ServerTime.AddSeconds(elapsed);
-            if (first.MatureAt > now || second.MatureAt > now) return "Both animals must mature.";
+            if (AnimalMaturityRemaining(first, elapsed) > 0 || AnimalMaturityRemaining(second, elapsed) > 0)
+                return "Both animals must mature.";
+            if (animalAncestry[first.AnimalId].Overlaps(animalAncestry[second.AnimalId]))
+                return "Choose animals without shared ancestry.";
             return null;
         }
 
