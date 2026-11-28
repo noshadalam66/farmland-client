@@ -324,7 +324,9 @@ namespace FarmLand.Empire.Networking
         public static FarmCommand BuildTown(int revision, string building)
         {
             if (building != "road" && building != "cottage" && building != "water_tower" &&
-                building != "workshop" && building != "school" && building != "clinic")
+                building != "workshop" && building != "school" && building != "clinic" &&
+                building != "road_extension" && building != "power_station" && building != "water_treatment" &&
+                building != "rowhouse")
                 throw new ArgumentOutOfRangeException(nameof(building));
             return new FarmCommand("build_town", revision, building: building);
         }

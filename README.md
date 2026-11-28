@@ -278,3 +278,15 @@ Use the API with migration 000017 applied.
 4. Fill starter bread storage, finish another batch, and verify that it
    stays ready until storage is freed or upgraded. Purchase the upgrade
    and confirm the increased capacity from another platform.
+
+### Phase 6 release acceptance
+
+Use the API with migration 000018 applied. Open **Settlement** after buying
+the farm expansion. Build a road and cottages, then build a road extension.
+Verify that rowhouses remain locked until water, power, and wastewater
+have spare capacity. Add the required utilities, build a rowhouse, and
+watch residents arrive without leaving the panel. Check that service
+coverage and wellbeing reflect the new residents and that a daily order
+unlocks when its population threshold is met. On another platform, confirm
+the saved buildings, population, wallet, and filled orders. Regenerate
+older scenes to see the new infrastructure and rowhouse models.

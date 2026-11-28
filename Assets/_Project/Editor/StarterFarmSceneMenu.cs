@@ -195,6 +195,36 @@ namespace FarmLand.Empire.Editor
                 AddServiceBuilding(services.transform, "clinic", new Vector3(2.7f, 0, depth),
                     new Vector3(0.92f, 0.56f, 0.70f), walls, clinic);
             }
+            Material asphalt = CreateMaterial(new Color(0.27f, 0.31f, 0.28f), assetPrefix + " Road Extension.mat");
+            Material annex = CreateMaterial(new Color(0.35f, 0.56f, 0.31f), assetPrefix + " Settlement Annex.mat");
+            Material power = CreateMaterial(new Color(0.87f, 0.61f, 0.22f), assetPrefix + " Power Station.mat");
+            Material treatment = CreateMaterial(new Color(0.32f, 0.63f, 0.55f), assetPrefix + " Wastewater Plant.mat");
+            Transform extension = ServiceSlot(services.transform, "road_extension", Vector3.zero);
+            TownPiece(extension, "Road link", new Vector3(-3.55f, -0.06f, 2.55f),
+                new Vector3(0.42f, 0.08f, 2.05f), asphalt);
+            TownPiece(extension, "Road extension", new Vector3(-0.25f, -0.06f, 3.56f),
+                new Vector3(7.02f, 0.08f, 0.44f), asphalt);
+            TownPiece(extension, "Settlement annex", new Vector3(0, -0.35f, 4.72f),
+                new Vector3(8f, 0.5f, 1.65f), annex);
+
+            Transform secondTower = ServiceSlot(services.transform, "water_tower", new Vector3(-2.7f, 0, -3.4f));
+            TownPiece(secondTower, "Support", new Vector3(0, 0.27f, 0),
+                new Vector3(0.28f, 0.36f, 0.28f), walls, PrimitiveType.Cylinder);
+            TownPiece(secondTower, "Tank", new Vector3(0, 0.84f, 0),
+                new Vector3(0.75f, 0.23f, 0.75f), water, PrimitiveType.Cylinder);
+
+            for (int i = 0; i < 2; i++)
+            {
+                AddServiceBuilding(services.transform, "rowhouse", new Vector3(-1.55f + 3.1f * i, 0, 4.35f),
+                    new Vector3(1.85f, 0.94f, 0.84f), walls, clinic);
+                AddServiceBuilding(services.transform, "power_station", new Vector3(-2.7f + 1.8f * i, 0, -1.12f),
+                    new Vector3(0.82f, 0.54f, 0.65f), walls, power);
+                Transform plant = ServiceSlot(services.transform, "water_treatment", new Vector3(0.9f + 1.8f * i, 0, -1.12f));
+                TownPiece(plant, "Tank", new Vector3(0, 0.15f, 0),
+                    new Vector3(0.70f, 0.21f, 0.70f), treatment, PrimitiveType.Cylinder);
+                TownPiece(plant, "Filter", new Vector3(0, 0.38f, 0),
+                    new Vector3(0.32f, 0.14f, 0.32f), water, PrimitiveType.Cylinder);
+            }
             controller.FindProperty("townServiceGeometry").objectReferenceValue = services.transform;
             controller.ApplyModifiedPropertiesWithoutUndo();
         }
