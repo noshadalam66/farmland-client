@@ -207,6 +207,7 @@ namespace FarmLand.Empire.Prototype
             controls.Add(farmHint);
             BuildLivestockPanel();
             BuildMillPanel();
+            BuildBakeryPanel();
             BuildTownPanel();
             BuildLeaderboardPanel();
             status = new Label();
@@ -336,6 +337,7 @@ namespace FarmLand.Empire.Prototype
             refresh.SetEnabled(!busy && pending == null);
             RenderLivestock();
             RenderMill();
+            RenderBakery();
             RenderTown();
 
             bool marketAvailable = farm?.Wallet != null && farm.Market != null;
@@ -552,6 +554,16 @@ namespace FarmLand.Empire.Prototype
                 "breeding_in_progress" => "A breeding timer is already running.",
                 "breeding_not_started" => "Start breeding before collecting an offspring.",
                 "offspring_not_ready" => "The offspring is still in progress.",
+                "bakery_requires_mill" => "Build a grain mill before buying the bakery.",
+                "bakery_already_owned" => "The bakery is already owned.",
+                "bakery_not_owned" => "Buy the bakery first.",
+                "bakery_busy" => "Collect the current loaf before starting another batch.",
+                "bakery_idle" => "Start baking first.",
+                "bakery_ingredients" => "Make flour and collect milk and eggs before baking.",
+                "bread_storage_full" => "Free bread storage space or buy the upgrade.",
+                "bakery_storage_already_upgraded" => "Bread storage is already upgraded.",
+                "bread_not_ready" => "The bread is still baking.",
+                "insufficient_bread" => "There is no bread left to sell.",
                 "mill_already_owned" => "The grain mill is already owned.",
                 "mill_not_owned" => "Buy the grain mill first.",
                 "mill_busy" => "Collect the current batch before starting another.",

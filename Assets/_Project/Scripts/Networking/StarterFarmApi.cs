@@ -38,11 +38,59 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("mill")]
         public FarmMill Mill { get; private set; }
 
+        [JsonProperty("bakery")]
+        public FarmBakery Bakery { get; private set; }
+
         [JsonProperty("town")]
         public FarmTown Town { get; private set; }
 
         [JsonProperty("townOrders")]
         public FarmTownOrders TownOrders { get; private set; }
+    }
+
+    public sealed class FarmBakery
+    {
+        [JsonProperty("owned", Required = Required.Always)]
+        public bool Owned { get; private set; }
+
+        [JsonProperty("millOwned", Required = Required.Always)]
+        public bool MillOwned { get; private set; }
+
+        [JsonProperty("readyAt", Required = Required.AllowNull)]
+        public DateTimeOffset? ReadyAt { get; private set; }
+
+        [JsonProperty("price", Required = Required.Always)]
+        public int Price { get; private set; }
+
+        [JsonProperty("breadPrice", Required = Required.Always)]
+        public int BreadPrice { get; private set; }
+
+        [JsonProperty("durationSeconds", Required = Required.Always)]
+        public int DurationSeconds { get; private set; }
+
+        [JsonProperty("storageUpgraded", Required = Required.Always)]
+        public bool StorageUpgraded { get; private set; }
+
+        [JsonProperty("storagePrice", Required = Required.Always)]
+        public int StoragePrice { get; private set; }
+
+        [JsonProperty("breadCapacity", Required = Required.Always)]
+        public int BreadCapacity { get; private set; }
+
+        [JsonProperty("recipe", Required = Required.Always)]
+        public BakeryRecipe Recipe { get; private set; }
+    }
+
+    public sealed class BakeryRecipe
+    {
+        [JsonProperty("flour", Required = Required.Always)]
+        public int Flour { get; private set; }
+
+        [JsonProperty("milk", Required = Required.Always)]
+        public int Milk { get; private set; }
+
+        [JsonProperty("eggs", Required = Required.Always)]
+        public int Eggs { get; private set; }
     }
 
     public sealed class FarmMill
@@ -161,6 +209,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("flour")]
         public int? Flour { get; private set; }
 
+        [JsonProperty("bread")]
+        public int? Bread { get; private set; }
+
         public bool HasCropVariety => Corn.HasValue && Rice.HasValue;
 
         public int Count(string crop) => crop switch
@@ -230,6 +281,12 @@ namespace FarmLand.Empire.Networking
             new FarmCommand("harvest", revision, plotId: expansion ? "expansion" : null);
 
         public static FarmCommand BuyParcel(int revision) => new FarmCommand("buy_parcel", revision);
+
+        public static FarmCommand BuyBakery(int revision) => new FarmCommand("buy_bakery", revision);
+        public static FarmCommand StartBaking(int revision) => new FarmCommand("start_baking", revision);
+        public static FarmCommand CollectBread(int revision) => new FarmCommand("collect_bread", revision);
+        public static FarmCommand UpgradeBakeryStorage(int revision) => new FarmCommand("upgrade_bakery_storage", revision);
+        public static FarmCommand SellBread(int revision) => new FarmCommand("sell_bread", revision);
 
         public static FarmCommand BuyMill(int revision) => new FarmCommand("buy_mill", revision);
         public static FarmCommand StartMilling(int revision) => new FarmCommand("start_milling", revision);
