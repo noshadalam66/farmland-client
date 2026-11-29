@@ -81,7 +81,7 @@ namespace FarmLand.Empire.World
                 ReadOverview(manifest["overview"] as JObject));
         }
 
-        private static TerrainOverview ReadOverview(JObject overview)
+        internal static TerrainOverview ReadOverview(JObject overview)
         {
             if (overview == null) return null;
 
