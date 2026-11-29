@@ -108,6 +108,7 @@ namespace FarmLand.Empire.Prototype
             RefreshTownOnArrival();
             CheckPilotMap();
             PollWorldGeneration();
+            RefreshTerrainNavigation();
         }
 
         private void OnApplicationFocus(bool focused)

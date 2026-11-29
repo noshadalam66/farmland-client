@@ -66,6 +66,7 @@ namespace FarmLand.Empire.Prototype
             terrainOverview = new Label();
             terrainOverview.style.whiteSpace = WhiteSpace.Normal;
             worldPanel.Add(terrainOverview);
+            BuildTerrainMinimap();
         }
 
         private void SelectSanFrancisco()
@@ -248,7 +249,7 @@ namespace FarmLand.Empire.Prototype
             var view = new GameObject("Pilot Terrain");
             terrainView = view;
             view.transform.SetParent(transform, false);
-            var meshes = view.AddComponent<TerrainMeshLifetime>();
+            terrainMeshLifetime = view.AddComponent<TerrainMeshLifetime>();
             float scale = 8f / (1000f * package.ChunksPerAxis);
             view.transform.localScale = Vector3.one * scale;
             Bounds bounds = default;
@@ -287,13 +288,10 @@ namespace FarmLand.Empire.Prototype
                         }
                         if (mesh == null) yield break;
 
-                        meshes.Add(mesh);
-                        var tile = new GameObject(filename, typeof(MeshRenderer), typeof(MeshFilter));
-                        tile.transform.SetParent(view.transform, false);
-                        tile.GetComponent<MeshFilter>().sharedMesh = mesh;
-                        var renderer = tile.GetComponent<MeshRenderer>();
-                        if (water == null) renderer.sharedMaterial = terrainMaterial;
-                        else renderer.sharedMaterials = new[] { terrainMaterial, waterMaterial };
+                        var position = new Vector2Int(x, y);
+                        var tile = new TerrainTile(chunk, water, mesh.bounds);
+                        terrainTiles.Add(position, tile);
+                        AttachTerrainTile(position, tile, mesh);
 
                         if (tileNumber == 1)
                         {
@@ -305,6 +303,7 @@ namespace FarmLand.Empire.Prototype
                     }
                 }
 
+                EnableTerrainNavigation(package);
                 completed = true;
                 worldStatus.text = "Terrain loaded.";
                 var sources = new List<string>();
@@ -405,6 +404,7 @@ namespace FarmLand.Empire.Prototype
         {
             nextWorldCheck = null;
             ClosePilotMap();
+            ClearTerrainNavigation();
             if (clearDetails && savedWorldLocation != null) savedWorldLocation.text = string.Empty;
             if (clearDetails && terrainSources != null) terrainSources.text = string.Empty;
             if (clearDetails && terrainOverview != null) terrainOverview.text = string.Empty;

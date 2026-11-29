@@ -122,7 +122,10 @@ JavaScript API. The game requests terrain only after the player confirms the
 coordinates and area in Unity. Google map tiles remain in the picker. The
 terrain worker uses the separately sourced elevation and water datasets.
 
-The picker opens at the San Francisco pilot center and outlines the approximate
+The picker opens at the San Francisco pilot center. Enable Google Geocoding
+for the restricted browser key to search for a city or region. Search
+moves the map and the player still clicks to select a world center.
+The picker outlines the approximate
 footprint for the size selected before opening the map. All platforms can fill
 the coordinate fields with **Use San Francisco test area**. The preset uses
 the center documented in the terrain worker setup.
@@ -325,3 +328,17 @@ from the same account on another platform is preserved.
 Newly generated terrain shows elevation range, steep ground, and estimated
 water coverage as soon as the manifest is loaded. Older saved worlds can
 still load without the overview.
+
+
+### Phase 2 terrain navigation
+
+Open a generated 4 or 9 km² world and wait for the overview to load. Use the
+minimap to focus on different tiles. The camera releases meshes outside the
+focused view and rebuilds them from the validated tile data when needed.
+**Show whole world** restores all meshes. Closing the world view restores
+the farm camera and releases the terrain data for that session.
+
+Verify on Android, iOS, and web that panning between minimap tiles does not
+leave visible seams, that tile counts change appropriately, and that close
+and reopen restores the original farm view. The initial overview still
+downloads every tile in the selected bounded world.

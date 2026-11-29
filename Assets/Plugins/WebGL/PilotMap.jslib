@@ -37,6 +37,19 @@ mergeInto(LibraryManager.library, {
     Object.assign(dialog.style, { width: 'min(90vw, 760px)', padding: '16px', color: '#18251c' });
     var instructions = document.createElement('p');
     instructions.textContent = 'Select the center of the terrain area. The outline previews the selected size.';
+    var searchForm = document.createElement('form');
+    var place = document.createElement('input');
+    place.type = 'search';
+    place.maxLength = 120;
+    place.placeholder = 'City or region';
+    place.setAttribute('aria-label', 'Search for a city or region');
+    var search = document.createElement('button');
+    search.type = 'submit';
+    search.textContent = 'Search';
+    place.disabled = search.disabled = true;
+    var searchStatus = document.createElement('p');
+    searchStatus.setAttribute('aria-live', 'polite');
+    searchForm.append(place, search, searchStatus);
     var mapElement = document.createElement('div');
     mapElement.style.height = 'min(58vh, 480px)';
     var status = document.createElement('p');
@@ -47,7 +60,7 @@ mergeInto(LibraryManager.library, {
     confirm.disabled = true;
     var cancel = document.createElement('button');
     cancel.textContent = 'Cancel';
-    dialog.append(instructions, mapElement, status, confirm, cancel);
+    dialog.append(instructions, searchForm, mapElement, status, confirm, cancel);
     document.body.appendChild(dialog);
     state.dialog = dialog;
     cancel.onclick = function () { state.close(2); };
@@ -89,6 +102,34 @@ mergeInto(LibraryManager.library, {
           clickable: false,
           visible: false
         });
+        if (typeof google.maps.Geocoder === 'function') {
+          var geocoder = new google.maps.Geocoder();
+          place.disabled = search.disabled = false;
+          searchForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            var address = place.value.trim();
+            if (!address || search.disabled) return;
+
+            search.disabled = true;
+            searchStatus.textContent = 'Searching…';
+            geocoder.geocode({ address: address }, function (results, code) {
+              if (state.dialog !== dialog) return;
+              search.disabled = false;
+              if (code === 'OK' && results && results.length && results[0].geometry) {
+                var geometry = results[0].geometry;
+                if (geometry.viewport) map.fitBounds(geometry.viewport);
+                else map.panTo(geometry.location);
+                searchStatus.textContent = 'Select a point on the map to use it.';
+              } else {
+                searchStatus.textContent = code === 'ZERO_RESULTS'
+                  ? 'No place found. Try a city or region.'
+                  : 'Search unavailable. You can still choose a point on the map.';
+              }
+            });
+          });
+        } else {
+          searchStatus.textContent = 'Search unavailable. Choose a point on the map.';
+        }
         status.textContent = 'No location selected.';
         state.listener = map.addListener('click', function (event) {
           if (!event.latLng) return;
