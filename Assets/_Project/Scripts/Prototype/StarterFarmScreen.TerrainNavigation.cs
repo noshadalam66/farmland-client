@@ -1,4 +1,7 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using FarmLand.Empire.World;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -11,15 +14,13 @@ namespace FarmLand.Empire.Prototype
         {
             public readonly byte[] Heights;
             public readonly byte[] Water;
-            public readonly Bounds Bounds;
             public Mesh Mesh;
             public GameObject Instance;
 
-            public TerrainTile(byte[] heights, byte[] water, Bounds bounds)
+            public TerrainTile(byte[] heights, byte[] water)
             {
                 Heights = heights;
                 Water = water;
-                Bounds = bounds;
             }
         }
 
@@ -32,6 +33,8 @@ namespace FarmLand.Empire.Prototype
         private float terrainCameraSize;
         private Vector2Int? focusedTile;
         private float terrainCameraAspect;
+        private bool hasTerrainCamera;
+        private bool terrainWindowReady;
         private readonly Plane[] terrainFrustum = new Plane[6];
 
         private void BuildTerrainMinimap()
@@ -45,14 +48,14 @@ namespace FarmLand.Empire.Prototype
 
         private void EnableTerrainNavigation(TerrainPackage package)
         {
-            if (plotCamera == null || !plotCamera.orthographic) return;
-
             navigationPackage = package;
+            hasTerrainCamera = plotCamera != null && plotCamera.orthographic;
+            if (!hasTerrainCamera) return;
             terrainCameraHome = plotCamera.transform.position;
             terrainCameraSize = plotCamera.orthographicSize;
             terrainMinimap.Add(new Label("Minimap · North at top"));
             terrainMinimap.Add(terrainNavigationStatus);
-            terrainMinimap.Add(new Button(() => FocusTerrainTile(null)) { text = "Show whole world" });
+            terrainMinimap.Add(new Button(() => StartCoroutine(NavigateTerrain(null))) { text = "Show whole world" });
             for (int y = 0; y < package.ChunksPerAxis; y++)
             {
                 var row = new VisualElement();
@@ -60,76 +63,186 @@ namespace FarmLand.Empire.Prototype
                 for (int x = 0; x < package.ChunksPerAxis; x++)
                 {
                     var tile = new Vector2Int(x, y);
-                    var button = new Button(() => FocusTerrainTile(tile)) { text = $"{y + 1}, {x + 1}" };
+                    var button = new Button(() => StartCoroutine(NavigateTerrain(tile))) { text = $"{y + 1}, {x + 1}" };
                     button.style.flexGrow = 1;
                     row.Add(button);
                 }
                 terrainMinimap.Add(row);
             }
             terrainMinimap.style.display = DisplayStyle.Flex;
-            FocusTerrainTile(null);
+
         }
 
-        private void FocusTerrainTile(Vector2Int? tile)
+        private IEnumerator NavigateTerrain(Vector2Int? tile)
         {
-            if (navigationPackage == null) return;
-
-            focusedTile = tile;
-            plotCamera.transform.position = terrainCameraHome;
-            plotCamera.orthographicSize = terrainCameraSize;
-            terrainCameraAspect = plotCamera.aspect;
-            if (tile.HasValue)
+            if (busy || session?.SignedIn != true || navigationPackage == null) yield break;
+            busy = true;
+            Render();
+            try
             {
-                Bounds bounds = terrainTiles[tile.Value].Bounds;
-                plotCamera.transform.position += terrainView.transform.TransformPoint(bounds.center);
-                float tileWidth = bounds.size.x * terrainView.transform.lossyScale.x;
-                plotCamera.orthographicSize = Mathf.Min(terrainCameraSize,
-                    tileWidth * Mathf.Max(0.85f, 0.75f / Mathf.Max(0.1f, terrainCameraAspect)));
+                yield return StreamTerrainWindow(tile);
             }
-            UpdateVisibleTerrain();
+            finally
+            {
+                busy = false;
+                Render();
+            }
         }
 
         private void RefreshTerrainNavigation()
         {
-            if (navigationPackage != null && plotCamera != null && focusedTile.HasValue &&
+            if (!busy && navigationPackage != null && hasTerrainCamera && plotCamera != null && focusedTile.HasValue &&
                 !Mathf.Approximately(plotCamera.aspect, terrainCameraAspect))
-                FocusTerrainTile(focusedTile);
+                StartCoroutine(NavigateTerrain(focusedTile));
         }
 
-        private void UpdateVisibleTerrain()
+        private Bounds TerrainTileEnvelope(Vector2Int tile)
         {
-            GeometryUtility.CalculateFrustumPlanes(plotCamera, terrainFrustum);
-            int visibleCount = 0;
+            const float width = 1000;
+            float halfExtent = navigationPackage.ChunksPerAxis * width / 2;
+            var overview = navigationPackage.Overview;
+            float minHeight = (float)(overview?.MinElevation ?? 0) - 1;
+            float maxHeight = (float)(overview?.MaxElevation ?? 0) + 1;
+            var center = new Vector3((tile.x + 0.5f) * width - halfExtent,
+                (minHeight + maxHeight) / 2, halfExtent - (tile.y + 0.5f) * width);
+            var size = new Vector3(width, maxHeight - minHeight, width);
             var view = terrainView.transform;
-            foreach (var entry in terrainTiles)
+            return new Bounds(view.TransformPoint(center), Vector3.Scale(size, view.lossyScale));
+        }
+
+        private IEnumerator StreamTerrainWindow(Vector2Int? focus, Action loaded = null)
+        {
+            float aspect = hasTerrainCamera ? plotCamera.aspect : 1;
+            Vector3 position = terrainCameraHome;
+            float size = terrainCameraSize;
+            if (focus.HasValue)
             {
-                TerrainTile tile = entry.Value;
-                var bounds = new Bounds(view.TransformPoint(tile.Bounds.center), Vector3.Scale(tile.Bounds.size, view.lossyScale));
-                bounds.Expand(0.25f);
-                bool visible = !focusedTile.HasValue || GeometryUtility.TestPlanesAABB(terrainFrustum, bounds);
-                if (visible)
+                Bounds bounds = TerrainTileEnvelope(focus.Value);
+                position += bounds.center;
+                size = Mathf.Min(terrainCameraSize, bounds.size.x * 0.48f);
+            }
+
+            bool selectVisible = focus.HasValue && navigationPackage.Overview != null;
+            if (selectVisible)
+            {
+                Vector3 originalPosition = plotCamera.transform.position;
+                float originalSize = plotCamera.orthographicSize;
+                plotCamera.transform.position = position;
+                plotCamera.orthographicSize = size;
+                GeometryUtility.CalculateFrustumPlanes(plotCamera, terrainFrustum);
+                plotCamera.transform.position = originalPosition;
+                plotCamera.orthographicSize = originalSize;
+            }
+
+            var wanted = new List<Vector2Int>();
+            if (focus.HasValue) wanted.Add(focus.Value);
+            int axis = navigationPackage.ChunksPerAxis;
+            for (int y = 0; y < axis; y++)
+            for (int x = 0; x < axis; x++)
+            {
+                var tile = new Vector2Int(x, y);
+                if (focus.HasValue && tile == focus.Value) continue;
+                Bounds envelope = TerrainTileEnvelope(tile);
+                envelope.Expand(0.25f);
+                if (!selectVisible || GeometryUtility.TestPlanesAABB(terrainFrustum, envelope))
+                    wanted.Add(tile);
+            }
+
+            foreach (var tile in wanted)
+            {
+                if (terrainTiles.ContainsKey(tile)) continue;
+                worldStatus.text = $"Downloading terrain tile {tile.y + 1}, {tile.x + 1}…";
+                yield return CacheTerrainTile(tile);
+                if (!terrainTiles.ContainsKey(tile))
                 {
-                    visibleCount++;
-                    if (tile.Instance == null)
-                    {
-                        var position = entry.Key;
-                        AttachTerrainTile(position, tile,
-                            navigationPackage.CreateChunk(position.x, position.y, tile.Heights, tile.Water));
-                    }
-                }
-                else if (tile.Instance != null)
-                {
-                    tile.Instance.SetActive(false);
-                    Destroy(tile.Instance);
-                    terrainMeshLifetime.Remove(tile.Mesh);
-                    tile.Instance = null;
-                    tile.Mesh = null;
+                    // Avoid repeated auto-retries if a layout change occurred during the failed download.
+                    terrainCameraAspect = aspect;
+                    foreach (var cached in terrainTiles.Values)
+                        if (cached.Instance != null && !cached.Instance.activeSelf) ReleaseTerrainTile(cached);
+                    yield break;
                 }
             }
 
-            string current = focusedTile.HasValue ? $"Tile {focusedTile.Value.y + 1}, {focusedTile.Value.x + 1}"
-                : "World overview";
-            terrainNavigationStatus.text = $"{current} · {visibleCount}/{terrainTiles.Count} tiles rendered";
+            if (!terrainWindowReady && navigationPackage.Overview == null)
+            {
+                Bounds combined = terrainTiles[wanted[0]].Mesh.bounds;
+                foreach (var tile in wanted) combined.Encapsulate(terrainTiles[tile].Mesh.bounds);
+                terrainView.transform.position = Vector3.down * (combined.center.y * terrainView.transform.localScale.y);
+            }
+
+            if (hasTerrainCamera)
+            {
+                plotCamera.transform.position = position;
+                plotCamera.orthographicSize = size;
+            }
+            focusedTile = focus;
+            terrainCameraAspect = aspect;
+
+            foreach (var entry in terrainTiles)
+            {
+                TerrainTile tile = entry.Value;
+                if (wanted.Contains(entry.Key))
+                {
+                    if (tile.Instance == null)
+                        AttachTerrainTile(entry.Key, tile,
+                            navigationPackage.CreateChunk(entry.Key.x, entry.Key.y, tile.Heights, tile.Water));
+                    tile.Instance.SetActive(true);
+                }
+                else if (tile.Instance != null)
+                {
+                    ReleaseTerrainTile(tile);
+                }
+            }
+
+            string current = focus.HasValue ? $"Tile {focus.Value.y + 1}, {focus.Value.x + 1}" : "World overview";
+            terrainNavigationStatus.text = $"{current} · {wanted.Count}/{axis * axis} tiles rendered";
+            fixedFarm.SetActive(false);
+            worldStatus.text = "Terrain loaded.";
+            terrainWindowReady = true;
+            loaded?.Invoke();
+        }
+
+        private IEnumerator CacheTerrainTile(Vector2Int position)
+        {
+            byte[] heights = null;
+            byte[] water = null;
+            yield return DownloadTerrainAsset(TerrainPackage.ChunkFilename(position.x, position.y), bytes => heights = bytes);
+            if (heights == null)
+            {
+                worldStatus.text = "A terrain tile is unavailable. Choose the view again to retry.";
+                yield break;
+            }
+            if (navigationPackage.HasWaterMask && waterMaterial != null)
+            {
+                yield return DownloadTerrainAsset(TerrainPackage.WaterFilename(position.x, position.y), bytes => water = bytes);
+                if (water == null)
+                {
+                    worldStatus.text = "A terrain water mask is unavailable. Choose the view again to retry.";
+                    yield break;
+                }
+            }
+
+            try
+            {
+                Mesh validated = navigationPackage.CreateChunk(position.x, position.y, heights, water);
+                var tile = new TerrainTile(heights, water);
+                terrainTiles.Add(position, tile);
+                AttachTerrainTile(position, tile, validated);
+                tile.Instance.SetActive(false);
+            }
+            catch (InvalidDataException)
+            {
+                worldStatus.text = "A terrain tile is invalid. Choose the view again to retry.";
+            }
+        }
+
+        private void ReleaseTerrainTile(TerrainTile tile)
+        {
+            tile.Instance.SetActive(false);
+            Destroy(tile.Instance);
+            terrainMeshLifetime.Remove(tile.Mesh);
+            tile.Instance = null;
+            tile.Mesh = null;
         }
 
         private void AttachTerrainTile(Vector2Int position, TerrainTile tile, Mesh mesh)
@@ -147,11 +260,13 @@ namespace FarmLand.Empire.Prototype
 
         private void ClearTerrainNavigation()
         {
-            if (navigationPackage != null && plotCamera != null)
+            if (hasTerrainCamera && plotCamera != null)
             {
                 plotCamera.transform.position = terrainCameraHome;
                 plotCamera.orthographicSize = terrainCameraSize;
             }
+            hasTerrainCamera = false;
+            terrainWindowReady = false;
             navigationPackage = null;
             focusedTile = null;
             terrainMeshLifetime = null;
