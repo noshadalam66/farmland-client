@@ -23,6 +23,7 @@ namespace FarmLand.Empire.Prototype
             ("road", "road"), ("cottage", "cottage"), ("water_tower", "water tower"),
             ("road_extension", "road extension"), ("power_station", "power station"),
             ("water_treatment", "wastewater plant"), ("rowhouse", "rowhouse"),
+            ("park", "park"), ("hospital", "hospital"),
             ("workshop", "workshop"), ("school", "school"), ("clinic", "clinic"),
         };
 
@@ -76,9 +77,12 @@ namespace FarmLand.Empire.Prototype
                 string utilities = town.Served.Power.HasValue && town.Served.Wastewater.HasValue
                     ? $"Power: {town.Served.Power}/{town.Residents} · Wastewater: {town.Served.Wastewater}/{town.Residents}\n"
                     : string.Empty;
+                string recreation = town.Served.Recreation.HasValue
+                    ? $"Parks: {town.Served.Recreation}/{town.Residents} · " : string.Empty;
                 townServices.text = $"Water: {town.Served.Water}/{town.Residents} · Jobs: {town.Served.Jobs}/{town.Residents}\n" +
                     utilities + (town.UtilityHousingCapacity.HasValue
-                        ? $"Utility capacity: {town.UtilityHousingCapacity} residents\n" : string.Empty) + $"School: {town.Served.Education}/{town.Residents} · Clinic: {town.Served.Health}/{town.Residents} · Wellbeing: {town.Wellbeing}%";
+                        ? $"Utility capacity: {town.UtilityHousingCapacity} residents\n" : string.Empty) + $"School: {town.Served.Education}/{town.Residents} · Healthcare: {town.Served.Health}/{town.Residents}\n" +
+                    recreation + $"Wellbeing: {town.Wellbeing}%";
             }
 
             foreach (var entry in buildingLabels)

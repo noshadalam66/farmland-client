@@ -290,3 +290,8 @@ coverage and wellbeing reflect the new residents and that a daily order
 unlocks when its population threshold is met. On another platform, confirm
 the saved buildings, population, wallet, and filled orders. Regenerate
 older scenes to see the new infrastructure and rowhouse models.
+
+With migration 000019, build a clinic followed by a hospital, then add a park
+after the road extension. Verify healthcare and recreation coverage and
+wellbeing on the same account across platforms. Regenerate an older Unity
+scene to see the park and hospital geometry.

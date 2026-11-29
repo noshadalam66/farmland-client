@@ -48,6 +48,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("education", Required = Required.Always)]
         public int Education { get; private set; }
 
+        [JsonProperty("recreation")]
+        public int? Recreation { get; private set; }
+
         [JsonProperty("health", Required = Required.Always)]
         public int Health { get; private set; }
     }
