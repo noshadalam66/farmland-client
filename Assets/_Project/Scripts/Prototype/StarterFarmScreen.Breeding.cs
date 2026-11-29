@@ -91,7 +91,7 @@ namespace FarmLand.Empire.Prototype
         {
             FarmLivestock livestock = farm?.Livestock;
             if (busy || reloadRequired || pending != null || livestock == null) return;
-            double elapsed = Time.realtimeSinceStartupAsDouble - receivedAt;
+            double elapsed = FarmElapsedSeconds;
             if (livestock.Breeding != null)
             {
                 if ((livestock.Breeding.ReadyAt - farm.ServerTime).TotalSeconds > elapsed) return;

@@ -121,7 +121,7 @@ namespace FarmLand.Empire.Prototype
             town.HousingCapacity + option.Housing > town.UtilityHousingCapacity.Value;
 
         private double ResidentSecondsRemaining(DateTimeOffset arrival) =>
-            (arrival - farm.ServerTime).TotalSeconds - (Time.realtimeSinceStartupAsDouble - receivedAt);
+            (arrival - farm.ServerTime).TotalSeconds - FarmElapsedSeconds;
 
         private void RefreshTownOnArrival()
         {

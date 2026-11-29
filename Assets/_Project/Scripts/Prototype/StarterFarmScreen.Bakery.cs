@@ -73,7 +73,7 @@ namespace FarmLand.Empire.Prototype
 
         private double BakerySecondsRemaining(FarmBakery bakery) =>
             bakery.ReadyAt.HasValue
-                ? (bakery.ReadyAt.Value - farm.ServerTime).TotalSeconds - (Time.realtimeSinceStartupAsDouble - receivedAt)
+                ? (bakery.ReadyAt.Value - farm.ServerTime).TotalSeconds - FarmElapsedSeconds
                 : 0;
 
         private bool CanUseBakery(FarmBakery bakery)

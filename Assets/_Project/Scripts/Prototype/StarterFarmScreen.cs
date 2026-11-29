@@ -32,6 +32,8 @@ namespace FarmLand.Empire.Prototype
         private FarmState farm;
         private FarmCommand pending;
         private double receivedAt;
+        private double? nextFarmRefresh;
+        private double FarmElapsedSeconds => reloadRequired ? 0 : Time.realtimeSinceStartupAsDouble - receivedAt;
         private bool busy;
         private bool reloadRequired;
         private bool refreshOnResume;
@@ -40,6 +42,7 @@ namespace FarmLand.Empire.Prototype
         private TextField email;
         private TextField password;
         private Label status;
+        private Label snapshotNotice;
         private Label plot;
         private Label inventory;
         private DropdownField cropSelector;
@@ -100,6 +103,7 @@ namespace FarmLand.Empire.Prototype
         private void Update()
         {
             if (session != null) Render();
+            RefreshDisconnectedFarm();
             RefreshExpiredTownOrders();
             RefreshTownOnArrival();
             CheckPilotMap();
@@ -216,6 +220,10 @@ namespace FarmLand.Empire.Prototype
             status.style.whiteSpace = WhiteSpace.Normal;
             status.style.flexShrink = 0;
             panel.Add(status);
+            snapshotNotice = new Label();
+            snapshotNotice.style.whiteSpace = WhiteSpace.Normal;
+            snapshotNotice.style.flexShrink = 0;
+            panel.Add(snapshotNotice);
         }
 
         private void BeginAuthentication(bool createAccount)
@@ -265,6 +273,7 @@ namespace FarmLand.Empire.Prototype
             if (plotSelector != null) plotSelector.index = 0;
             pending = null;
             reloadRequired = false;
+            nextFarmRefresh = null;
             refreshOnResume = false;
             busy = false;
             ClearLeaderboard();
@@ -283,7 +292,7 @@ namespace FarmLand.Empire.Prototype
         private double RemainingSeconds(FarmPlot crop)
         {
             if (crop == null) return 0;
-            double elapsed = Time.realtimeSinceStartupAsDouble - receivedAt;
+            double elapsed = FarmElapsedSeconds;
             return Math.Max(0, (crop.ReadyAt - farm.ServerTime).TotalSeconds - elapsed);
         }
 
@@ -296,6 +305,10 @@ namespace FarmLand.Empire.Prototype
             cancelPlotSelection.style.display = signedIn && selectingPlot ? DisplayStyle.Flex : DisplayStyle.None;
             signIn.SetEnabled(!busy);
             controls.SetEnabled(!busy);
+            bool showSnapshot = signedIn && reloadRequired && farm != null;
+            snapshotNotice.style.display = showSnapshot ? DisplayStyle.Flex : DisplayStyle.None;
+            if (showSnapshot)
+                snapshotNotice.text = $"Read-only farm · Last synced {farm.ServerTime.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC";
             FarmPlot selected = SelectedPlot;
             double remaining = RemainingSeconds(selected);
             bool canChooseCrop = farm?.Inventory.HasCropVariety == true;
@@ -343,6 +356,7 @@ namespace FarmLand.Empire.Prototype
             action.SetEnabled(!busy && (pending != null ||
                 (!reloadRequired && farm != null && remaining <= 0)));
             refresh.SetEnabled(!busy && pending == null);
+            requestTerrain?.SetEnabled(!busy && !reloadRequired && pending == null);
             RenderLivestock();
             RenderMill();
             RenderBakery();
@@ -481,6 +495,7 @@ namespace FarmLand.Empire.Prototype
         {
             if (busy || !session.SignedIn) yield break;
             busy = true;
+            nextFarmRefresh = null;
             status.text = command == null ? "Refreshing farm…" : "Saving action…";
             Render();
 
@@ -492,25 +507,35 @@ namespace FarmLand.Empire.Prototype
                 yield return Request(command, true, value => result = value);
             }
 
-            if (result?.State != null)
+            if (retry && result?.Succeeded == true)
+            {
+                // A replay returns the original receipt. Keep the last confirmed view until an authoritative read arrives.
+                pending = null;
+                reloadRequired = true;
+                FarmResult latest = null;
+                yield return Request(null, false, value => latest = value);
+                if (latest?.Succeeded == true)
+                {
+                    ApplyState(latest.State);
+                    status.text = "Farm saved.";
+                }
+                else
+                {
+                    RequireFarmRefresh(latest);
+                    status.text = "Action saved. Refresh to load the current farm.";
+                }
+            }
+            else if (result?.State != null)
             {
                 pending = null;
                 ApplyState(result.State);
                 status.text = result.Succeeded
                     ? (command == null ? string.Empty : "Farm saved.")
                     : ConflictMessage(result.Code);
-
-                if (retry && result.Succeeded)
-                {
-                    reloadRequired = true;
-                    FarmResult latest = null;
-                    yield return Request(null, false, value => latest = value);
-                    if (latest?.Succeeded == true) ApplyState(latest.State);
-                    else status.text = "Action saved. Refresh the farm before playing.";
-                }
             }
             else
             {
+                RequireFarmRefresh(result);
                 status.text = result == null || result.StatusCode == 401
                     ? "Could not verify your session. Retry or sign in again."
                     : command == null ? "Could not load the farm. Refresh to try again."
@@ -526,6 +551,22 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
+        private void RequireFarmRefresh(FarmResult result)
+        {
+            reloadRequired = true;
+            long code = result?.StatusCode ?? 0;
+            if (pending == null && (code == 0 || code == 408 || code == 429 || (code >= 500 && code < 600)))
+                nextFarmRefresh = Time.realtimeSinceStartupAsDouble + 15;
+        }
+
+        private void RefreshDisconnectedFarm()
+        {
+            if (busy || pending != null || session?.SignedIn != true || !nextFarmRefresh.HasValue ||
+                Time.realtimeSinceStartupAsDouble < nextFarmRefresh.Value) return;
+
+            StartCoroutine(Run(null));
+        }
+
         private IEnumerator Request(FarmCommand command, bool refreshToken, Action<FarmResult> complete)
         {
             string token = null;
@@ -539,6 +580,7 @@ namespace FarmLand.Empire.Prototype
             farm = state;
             receivedAt = Time.realtimeSinceStartupAsDouble;
             nextTownOrderRefresh = 0;
+            nextFarmRefresh = null;
             reloadRequired = false;
         }
 

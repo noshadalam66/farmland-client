@@ -63,7 +63,7 @@ namespace FarmLand.Empire.Prototype
 
         private bool TownOrderDayEnded()
         {
-            double elapsed = Time.realtimeSinceStartupAsDouble - receivedAt;
+            double elapsed = FarmElapsedSeconds;
             DateTimeOffset utc = farm.ServerTime.ToUniversalTime();
             return elapsed >= (utc.Date.AddDays(1) - utc.UtcDateTime).TotalSeconds;
         }

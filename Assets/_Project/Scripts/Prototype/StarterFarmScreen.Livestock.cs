@@ -78,7 +78,7 @@ namespace FarmLand.Empire.Prototype
             }
 
             if (!ReferenceEquals(displayedAnimals, livestock.Animals)) RebuildAnimalRows(livestock.Animals);
-            double elapsed = Time.realtimeSinceStartupAsDouble - receivedAt;
+            double elapsed = FarmElapsedSeconds;
             RenderBreeding(livestock, elapsed, canAct);
             foreach (var row in animalRows)
             {
@@ -225,10 +225,10 @@ namespace FarmLand.Empire.Prototype
                 !farm.Inventory.Milk.HasValue || !farm.Inventory.Eggs.HasValue) return;
 
             bool collect = animal.ProductReadyAt.HasValue;
-            double elapsed = Time.realtimeSinceStartupAsDouble - receivedAt;
+            double elapsed = FarmElapsedSeconds;
             if (!collect && (farm.Inventory.Wheat < 1 || AnimalMaturityRemaining(animal, elapsed) > 0)) return;
             if (collect && (animal.ProductReadyAt.Value - farm.ServerTime).TotalSeconds >
-                Time.realtimeSinceStartupAsDouble - receivedAt) return;
+                FarmElapsedSeconds) return;
             pending = FarmCommand.CareForAnimal(farm.Revision, animal.AnimalId, collect);
             StartCoroutine(Run(pending));
         }
