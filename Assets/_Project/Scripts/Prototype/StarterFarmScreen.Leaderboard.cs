@@ -56,7 +56,7 @@ namespace FarmLand.Empire.Prototype
                 if (enabled.HasValue)
                 {
                     long saved = 0;
-                    yield return WithLeaderboardToken((token, result) =>
+                    yield return WithAccountToken((token, result) =>
                         api.SetLeaderboardVisibility(token, enabled.Value, result), value => saved = value);
                     if (saved != 204)
                     {
@@ -67,7 +67,7 @@ namespace FarmLand.Empire.Prototype
                 }
 
                 HarvestLeaderboard board = null;
-                yield return WithLeaderboardToken((token, result) =>
+                yield return WithAccountToken((token, result) =>
                     api.LoadHarvestLeaderboard(token, (code, value) => { board = value; result(code); }), _ => { });
                 DisplayLeaderboard(board);
                 if (board == null)
@@ -80,7 +80,7 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
-        private IEnumerator WithLeaderboardToken(Func<string, Action<long>, IEnumerator> request, Action<long> complete)
+        private IEnumerator WithAccountToken(Func<string, Action<long>, IEnumerator> request, Action<long> complete)
         {
             for (int attempt = 0; attempt < 2; attempt++)
             {
