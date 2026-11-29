@@ -225,6 +225,18 @@ namespace FarmLand.Empire.Editor
                 TownPiece(plant, "Filter", new Vector3(0, 0.38f, 0),
                     new Vector3(0.32f, 0.14f, 0.32f), water, PrimitiveType.Cylinder);
             }
+            AddServiceBuilding(services.transform, "hospital", new Vector3(3.55f, 0, 0.25f),
+                new Vector3(0.82f, 0.95f, 1.05f), walls, clinic);
+            for (int i = 0; i < 2; i++)
+            {
+                Transform park = ServiceSlot(services.transform, "park", new Vector3(-3.15f + i * 6.3f, 0, 4.35f));
+                TownPiece(park, "Lawn", new Vector3(0, -0.05f, 0), new Vector3(0.9f, 0.08f, 0.85f), annex);
+                TownPiece(park, "Tree trunk", new Vector3(-0.18f, 0.16f, 0.08f),
+                    new Vector3(0.12f, 0.18f, 0.12f), workshop, PrimitiveType.Cylinder);
+                TownPiece(park, "Tree canopy", new Vector3(-0.18f, 0.48f, 0.08f),
+                    new Vector3(0.42f, 0.55f, 0.42f), annex, PrimitiveType.Sphere);
+                TownPiece(park, "Bench", new Vector3(0.20f, 0.08f, -0.21f), new Vector3(0.32f, 0.11f, 0.14f), workshop);
+            }
             controller.FindProperty("townServiceGeometry").objectReferenceValue = services.transform;
             controller.ApplyModifiedPropertiesWithoutUndo();
         }

@@ -576,6 +576,7 @@ namespace FarmLand.Empire.Prototype
                 "town_requires_road" => "Build a road before adding this building.",
                 "town_requires_road_extension" => "Build the road extension before adding rowhouses.",
                 "town_requires_utilities" => "Add enough water, power, and wastewater capacity for more homes.",
+                "town_requires_clinic" => "Build a clinic before adding a hospital.",
                 "town_requires_cottage" => "Build a cottage before adding this building.",
                 "town_building_limit" => "This building type has reached its limit.",
                 "town_order_expired" => "The order date changed. The latest offers are shown.",
