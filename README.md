@@ -332,16 +332,18 @@ still load without the overview.
 
 ### Phase 2 terrain navigation
 
-Open a generated 4 or 9 km² world and wait for the overview to load. Use the
-minimap to focus on different tiles. The camera releases meshes outside the
-focused view and rebuilds them from the validated tile data when needed.
-**Show whole world** restores all meshes. Closing the world view restores
-the farm camera and releases the terrain data for that session.
+Open a generated 4 or 9 km² world with elevation overview metadata. The
+initial camera focuses on the center and downloads the tiles that intersect
+the view. Select a different minimap tile to download missing terrain. The
+previous scene stays visible until the new window is ready. Client meshes
+outside the window are released and their validated bytes can be reused
+during the session. **Show whole world** fetches any remaining tiles.
 
-Verify on Android, iOS, and web that panning between minimap tiles does not
-leave visible seams, that tile counts change appropriately, and that close
-and reopen restores the original farm view. The initial overview still
-downloads every tile in the selected bounded world.
+Verify on Android, iOS, and web that a 9 km² world starts with fewer than
+nine tile requests, that moving the view fetches missing tiles, and that
+an interrupted download keeps the previous view visible. Closing restores
+the original camera and clears the session cache. Older manifests without
+elevation range metadata use the full overview on entry.
 
 Select a center and size, then use **Preview terrain** to check the sampled
 elevations, steep ground, and water coverage before requesting generation.

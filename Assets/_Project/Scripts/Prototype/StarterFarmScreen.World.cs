@@ -306,60 +306,18 @@ namespace FarmLand.Empire.Prototype
             terrainMeshLifetime = view.AddComponent<TerrainMeshLifetime>();
             float scale = 8f / (1000f * package.ChunksPerAxis);
             view.transform.localScale = Vector3.one * scale;
-            Bounds bounds = default;
+            if (package.Overview != null)
+                view.transform.position = Vector3.down *
+                    (float)((package.Overview.MinElevation + package.Overview.MaxElevation) / 2 * scale);
             bool completed = false;
             try
             {
-                for (int y = 0; y < package.ChunksPerAxis; y++)
-                {
-                    for (int x = 0; x < package.ChunksPerAxis; x++)
-                    {
-                        int tileNumber = y * package.ChunksPerAxis + x + 1;
-                        int tileCount = package.ChunksPerAxis * package.ChunksPerAxis;
-                        worldStatus.text = $"Downloading terrain tile {tileNumber} of {tileCount}…";
-                        byte[] chunk = null;
-                        string filename = TerrainPackage.ChunkFilename(x, y);
-                        yield return DownloadTerrainAsset(filename, bytes => chunk = bytes);
-                        byte[] water = null;
-                        if (package.HasWaterMask && waterMaterial != null)
-                        {
-                            yield return DownloadTerrainAsset(TerrainPackage.WaterFilename(x, y), bytes => water = bytes);
-                            if (water == null)
-                            {
-                                worldStatus.text = "A terrain water mask is unavailable. Check again.";
-                                yield break;
-                            }
-                        }
-
-                        Mesh mesh = null;
-                        try
-                        {
-                            mesh = package.CreateChunk(x, y, chunk, water);
-                        }
-                        catch (InvalidDataException)
-                        {
-                            worldStatus.text = "A terrain chunk is missing or invalid. Check again.";
-                        }
-                        if (mesh == null) yield break;
-
-                        var position = new Vector2Int(x, y);
-                        var tile = new TerrainTile(chunk, water, mesh.bounds);
-                        terrainTiles.Add(position, tile);
-                        AttachTerrainTile(position, tile, mesh);
-
-                        if (tileNumber == 1)
-                        {
-                            bounds = mesh.bounds;
-                            fixedFarm.SetActive(false);
-                        }
-                        else bounds.Encapsulate(mesh.bounds);
-                        view.transform.position = Vector3.down * (bounds.center.y * scale);
-                    }
-                }
-
                 EnableTerrainNavigation(package);
-                completed = true;
-                worldStatus.text = "Terrain loaded.";
+                int center = package.ChunksPerAxis / 2;
+                Vector2Int? initialFocus = hasTerrainCamera && package.Overview != null && package.ChunksPerAxis > 1
+                    ? new Vector2Int(center, center) : (Vector2Int?)null;
+                yield return StreamTerrainWindow(initialFocus, () => completed = true);
+                if (!completed) yield break;
                 var sources = new List<string>();
                 if (!string.IsNullOrWhiteSpace(package.ElevationSource))
                     sources.Add($"Elevation: {package.ElevationSource}");
