@@ -321,3 +321,7 @@ the API commits a plant or harvest command. Restore connectivity and select
 **Retry action**. The client reuses the same command ID and then fetches the
 latest farm. Confirm that the result appears once and that progress made
 from the same account on another platform is preserved.
+
+Newly generated terrain shows elevation range, steep ground, and estimated
+water coverage as soon as the manifest is loaded. Older saved worlds can
+still load without the overview.

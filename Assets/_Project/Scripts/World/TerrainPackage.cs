@@ -13,18 +13,36 @@ namespace FarmLand.Empire.World
         private const float Spacing = 31.25f;
         private readonly int chunksPerAxis;
 
-        private TerrainPackage(int chunksPerAxis, bool hasWaterMask, string elevationSource, string waterSource)
+        private TerrainPackage(int chunksPerAxis, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview)
         {
             this.chunksPerAxis = chunksPerAxis;
             HasWaterMask = hasWaterMask;
             ElevationSource = elevationSource;
             WaterSource = waterSource;
+            Overview = overview;
         }
 
         public int ChunksPerAxis => chunksPerAxis;
         public bool HasWaterMask { get; }
         public string ElevationSource { get; }
         public string WaterSource { get; }
+        public TerrainOverview Overview { get; }
+
+        public sealed class TerrainOverview
+        {
+            public double MinElevation { get; }
+            public double MaxElevation { get; }
+            public double? SteepLandPercent { get; }
+            public double? WaterPercent { get; }
+
+            internal TerrainOverview(double minElevation, double maxElevation, double? steepLandPercent, double? waterPercent)
+            {
+                MinElevation = minElevation;
+                MaxElevation = maxElevation;
+                SteepLandPercent = steepLandPercent;
+                WaterPercent = waterPercent;
+            }
+        }
 
         public static TerrainPackage Parse(string json)
         {
@@ -59,7 +77,33 @@ namespace FarmLand.Empire.World
                     throw new InvalidDataException("Invalid terrain chunk coordinates or filename.");
             }
             return new TerrainPackage(axis, hasWaterMask,
-                manifest.Value<string>("sourceId"), (water as JObject)?.Value<string>("sourceId"));
+                manifest.Value<string>("sourceId"), (water as JObject)?.Value<string>("sourceId"),
+                ReadOverview(manifest["overview"] as JObject));
+        }
+
+        private static TerrainOverview ReadOverview(JObject overview)
+        {
+            if (overview == null) return null;
+
+            double? min = ReadFiniteNumber(overview["minElevationMeters"]);
+            double? max = ReadFiniteNumber(overview["maxElevationMeters"]);
+            if (!min.HasValue || !max.HasValue || min.Value > max.Value) return null;
+
+            return new TerrainOverview(min.Value, max.Value,
+                ReadPercent(overview["steepLandPercent"]), ReadPercent(overview["waterPercent"]));
+        }
+
+        private static double? ReadFiniteNumber(JToken token)
+        {
+            if (token == null || (token.Type != JTokenType.Float && token.Type != JTokenType.Integer)) return null;
+            double value = token.Value<double>();
+            return double.IsNaN(value) || double.IsInfinity(value) ? (double?)null : value;
+        }
+
+        private static double? ReadPercent(JToken token)
+        {
+            double? value = ReadFiniteNumber(token);
+            return value >= 0 && value <= 100 ? value : null;
         }
 
         public static string ChunkFilename(int x, int y) => $"height-{x}-{y}.f32";

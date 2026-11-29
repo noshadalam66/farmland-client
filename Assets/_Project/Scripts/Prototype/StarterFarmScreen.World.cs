@@ -27,6 +27,7 @@ namespace FarmLand.Empire.Prototype
         private Button requestTerrain;
         private Label savedWorldLocation;
         private Label terrainSources;
+        private Label terrainOverview;
         private GameObject terrainView;
         private string selectionKey;
         private Guid selectionId;
@@ -62,6 +63,9 @@ namespace FarmLand.Empire.Prototype
             terrainSources.style.whiteSpace = WhiteSpace.Normal;
             worldPanel.Add(savedWorldLocation);
             worldPanel.Add(terrainSources);
+            terrainOverview = new Label();
+            terrainOverview.style.whiteSpace = WhiteSpace.Normal;
+            worldPanel.Add(terrainOverview);
         }
 
         private void SelectSanFrancisco()
@@ -239,6 +243,7 @@ namespace FarmLand.Empire.Prototype
                 worldStatus.text = "The terrain manifest is invalid.";
             }
             if (package == null) yield break;
+            ShowTerrainOverview(package.Overview);
 
             var view = new GameObject("Pilot Terrain");
             terrainView = view;
@@ -318,6 +323,25 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
+        private void ShowTerrainOverview(TerrainPackage.TerrainOverview overview)
+        {
+            terrainOverview.text = string.Empty;
+            if (overview == null) return;
+
+            var details = new List<string>
+            {
+                $"Elevation range {overview.MinElevation:0.#}–{overview.MaxElevation:0.#} m",
+            };
+            if (overview.SteepLandPercent.HasValue)
+            {
+                string slopeLabel = overview.WaterPercent.HasValue ? "Steep land" : "Steep terrain";
+                details.Add($"{slopeLabel} {overview.SteepLandPercent.Value:0.#}% (15% grade or higher)");
+            }
+            if (overview.WaterPercent.HasValue)
+                details.Add($"Estimated water coverage {overview.WaterPercent.Value:0.#}%");
+            terrainOverview.text = string.Join("\n", details);
+        }
+
         private IEnumerator DownloadTerrainAsset(string filename, Action<byte[]> complete)
         {
             const int maxAttempts = 3;
@@ -383,6 +407,7 @@ namespace FarmLand.Empire.Prototype
             ClosePilotMap();
             if (clearDetails && savedWorldLocation != null) savedWorldLocation.text = string.Empty;
             if (clearDetails && terrainSources != null) terrainSources.text = string.Empty;
+            if (clearDetails && terrainOverview != null) terrainOverview.text = string.Empty;
             if (terrainView != null)
             {
                 terrainView.SetActive(false);
