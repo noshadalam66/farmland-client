@@ -101,6 +101,7 @@ namespace FarmLand.Empire.Prototype
         {
             if (session != null) Render();
             RefreshExpiredTownOrders();
+            RefreshTownOnArrival();
             CheckPilotMap();
             PollWorldGeneration();
         }
@@ -256,6 +257,7 @@ namespace FarmLand.Empire.Prototype
             ClearTerrainView();
             if (worldPanel != null) worldPanel.style.display = DisplayStyle.None;
             selectingPlot = false;
+            nextResidentRefresh = 0;
             selectionKey = null;
             failedWorldRequestId = null;
             farm = null;
@@ -572,6 +574,8 @@ namespace FarmLand.Empire.Prototype
                 "insufficient_flour" => "There is no flour left to sell.",
                 "town_requires_expansion" => "Buy the farm expansion before building.",
                 "town_requires_road" => "Build a road before adding this building.",
+                "town_requires_road_extension" => "Build the road extension before adding rowhouses.",
+                "town_requires_utilities" => "Add enough water, power, and wastewater capacity for more homes.",
                 "town_requires_cottage" => "Build a cottage before adding this building.",
                 "town_building_limit" => "This building type has reached its limit.",
                 "town_order_expired" => "The order date changed. The latest offers are shown.",

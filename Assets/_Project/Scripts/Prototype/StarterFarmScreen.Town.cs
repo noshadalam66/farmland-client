@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FarmLand.Empire.Networking;
 using UnityEngine;
@@ -15,10 +16,13 @@ namespace FarmLand.Empire.Prototype
         private Label townSummary;
         private Label townStatus;
         private Label townServices;
+        private double nextResidentRefresh;
         private readonly Dictionary<string, Button> constructionButtons = new Dictionary<string, Button>();
         private static readonly (string Kind, string Name)[] buildingLabels =
         {
             ("road", "road"), ("cottage", "cottage"), ("water_tower", "water tower"),
+            ("road_extension", "road extension"), ("power_station", "power station"),
+            ("water_treatment", "wastewater plant"), ("rowhouse", "rowhouse"),
             ("workshop", "workshop"), ("school", "school"), ("clinic", "clinic"),
         };
 
@@ -26,6 +30,7 @@ namespace FarmLand.Empire.Prototype
         {
             townPanel = new Foldout { text = "Settlement", value = false };
             townSummary = new Label();
+            townSummary.style.whiteSpace = WhiteSpace.Normal;
             townStatus = new Label();
             townStatus.style.whiteSpace = WhiteSpace.Normal;
             townServices = new Label();
@@ -57,16 +62,24 @@ namespace FarmLand.Empire.Prototype
                     if (cottageGeometry[i] != null) SetVisible(cottageGeometry[i], i < cottages);
             RenderServiceGeometry(town);
             if (town == null) return;
-            townSummary.text = $"Residents: {town.Residents}/{town.HousingCapacity} · Cottages: {cottages}";
+            townSummary.text = $"Residents: {town.Residents}/{town.HousingCapacity} · Homes: {cottages + CountBuildings(town, "rowhouse")}";
             townStatus.text = farm.Expansion?.Owned != true ? "Buy the farm expansion to start a settlement."
                 : roads == 0 ? "Build a road to unlock cottages."
-                : town.Residents < town.HousingCapacity ? "Residents arrive over time. Refresh farm to check arrivals."
+                : town.NextResidentAt.HasValue
+                    ? $"Next resident in {Math.Max(0, Math.Ceiling(ResidentSecondsRemaining(town.NextResidentAt.Value)))}s"
+                : town.Residents < town.HousingCapacity ? "Residents arrive over time."
                 : string.Empty;
 
             townServices.style.display = town.Served == null ? DisplayStyle.None : DisplayStyle.Flex;
             if (town.Served != null)
+            {
+                string utilities = town.Served.Power.HasValue && town.Served.Wastewater.HasValue
+                    ? $"Power: {town.Served.Power}/{town.Residents} · Wastewater: {town.Served.Wastewater}/{town.Residents}\n"
+                    : string.Empty;
                 townServices.text = $"Water: {town.Served.Water}/{town.Residents} · Jobs: {town.Served.Jobs}/{town.Residents}\n" +
-                    $"School: {town.Served.Education}/{town.Residents} · Clinic: {town.Served.Health}/{town.Residents} · Wellbeing: {town.Wellbeing}%";
+                    utilities + (town.UtilityHousingCapacity.HasValue
+                        ? $"Utility capacity: {town.UtilityHousingCapacity} residents\n" : string.Empty) + $"School: {town.Served.Education}/{town.Residents} · Clinic: {town.Served.Health}/{town.Residents} · Wellbeing: {town.Wellbeing}%";
+            }
 
             foreach (var entry in buildingLabels)
                 RenderBuildingOption(town, entry.Kind, entry.Name, constructionButtons[entry.Kind]);
@@ -79,9 +92,13 @@ namespace FarmLand.Empire.Prototype
             button.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
             if (!available) return;
             string prerequisite = RequiredBuilding(kind, option);
-            button.text = prerequisite != null && CountBuildings(town, prerequisite) == 0
-                ? $"Build {name} · needs a {prerequisite}"
-                : $"Build {name} · {option.Price} coins";
+            if (CountBuildings(town, kind) >= option.Limit)
+                button.text = $"{name} · Limit reached";
+            else if (prerequisite != null && CountBuildings(town, prerequisite) == 0)
+                button.text = $"Build {name} · needs {prerequisite.Replace('_', ' ')}";
+            else if (NeedsUtilities(town, kind, option))
+                button.text = $"Build {name} · needs more utilities";
+            else button.text = $"Build {name} · {option.Price} coins";
             button.SetEnabled(CanConstruct(town, kind, option));
         }
 
@@ -90,8 +107,28 @@ namespace FarmLand.Empire.Prototype
             string prerequisite = RequiredBuilding(kind, option);
             return !busy && !reloadRequired && pending == null && farm.Expansion?.Owned == true &&
                 farm.Wallet != null && option.Price > 0 && farm.Wallet.Coins >= option.Price &&
-                CountBuildings(town, kind) < option.Limit &&
+                CountBuildings(town, kind) < option.Limit && !NeedsUtilities(town, kind, option) &&
                 (prerequisite == null || CountBuildings(town, prerequisite) > 0);
+        }
+
+        private static bool NeedsUtilities(FarmTown town, string kind, TownBuildingOption option) =>
+            (kind == "rowhouse" || (kind == "cottage" && CountBuildings(town, "rowhouse") > 0)) &&
+            town.UtilityHousingCapacity.HasValue &&
+            town.HousingCapacity + option.Housing > town.UtilityHousingCapacity.Value;
+
+        private double ResidentSecondsRemaining(DateTimeOffset arrival) =>
+            (arrival - farm.ServerTime).TotalSeconds - (Time.realtimeSinceStartupAsDouble - receivedAt);
+
+        private void RefreshTownOnArrival()
+        {
+            var arrival = farm?.Town?.NextResidentAt;
+            if (!arrival.HasValue || townPanel?.value != true || session?.SignedIn != true ||
+                busy || reloadRequired || pending != null) return;
+
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now < nextResidentRefresh || ResidentSecondsRemaining(arrival.Value) > 0) return;
+            nextResidentRefresh = now + 15;
+            StartCoroutine(Run(null));
         }
 
         private static string RequiredBuilding(string kind, TownBuildingOption option) =>

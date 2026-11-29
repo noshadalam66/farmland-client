@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 
@@ -20,6 +21,12 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("served")]
         public TownServiceCounts Served { get; private set; }
 
+        [JsonProperty("utilityHousingCapacity")]
+        public int? UtilityHousingCapacity { get; private set; }
+
+        [JsonProperty("nextResidentAt")]
+        public DateTimeOffset? NextResidentAt { get; private set; }
+
         [JsonProperty("wellbeing")]
         public int? Wellbeing { get; private set; }
     }
@@ -28,6 +35,12 @@ namespace FarmLand.Empire.Networking
     {
         [JsonProperty("water", Required = Required.Always)]
         public int Water { get; private set; }
+
+        [JsonProperty("power")]
+        public int? Power { get; private set; }
+
+        [JsonProperty("wastewater")]
+        public int? Wastewater { get; private set; }
 
         [JsonProperty("jobs", Required = Required.Always)]
         public int Jobs { get; private set; }
@@ -52,6 +65,9 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("limit", Required = Required.Always)]
         public int Limit { get; private set; }
+
+        [JsonProperty("housing")]
+        public int Housing { get; private set; }
 
         [JsonProperty("requires")]
         public string Requires { get; private set; }
