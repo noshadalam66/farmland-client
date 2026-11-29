@@ -342,3 +342,9 @@ Verify on Android, iOS, and web that panning between minimap tiles does not
 leave visible seams, that tile counts change appropriately, and that close
 and reopen restores the original farm view. The initial overview still
 downloads every tile in the selected bounded world.
+
+Select a center and size, then use **Preview terrain** to check the sampled
+elevations, steep ground, and water coverage before requesting generation.
+The preview checks the backend's configured datasets. Changing the center
+or size clears the preview so the previous result cannot be mistaken for
+the new area.

@@ -28,6 +28,7 @@ namespace FarmLand.Empire.Prototype
         private Label savedWorldLocation;
         private Label terrainSources;
         private Label terrainOverview;
+        private Label terrainPreview;
         private GameObject terrainView;
         private string selectionKey;
         private Guid selectionId;
@@ -51,6 +52,13 @@ namespace FarmLand.Empire.Prototype
             worldPanel.Add(area);
             worldPanel.Add(new Button(SelectSanFrancisco) { text = "Use San Francisco test area" });
             AddMapButton();
+            worldPanel.Add(new Button(() => StartCoroutine(PreviewWorld())) { text = "Preview terrain" });
+            terrainPreview = new Label { enableRichText = false };
+            terrainPreview.style.whiteSpace = WhiteSpace.Normal;
+            worldPanel.Add(terrainPreview);
+            latitude.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
+            longitude.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
+            area.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
             requestTerrain = new Button(SubmitWorld) { text = "Request terrain" };
             worldPanel.Add(requestTerrain);
             worldPanel.Add(new Button(() => StartCoroutine(RunWorld(null))) { text = "Check world" });
@@ -108,14 +116,7 @@ namespace FarmLand.Empire.Prototype
                 worldStatus.text = "Sync the farm before requesting terrain.";
                 return;
             }
-            if (!double.TryParse(latitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lat) ||
-                !double.TryParse(longitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lon) ||
-                !(lat >= -80 && lat <= 80 && lon >= -180 && lon < 180))
-            {
-                worldStatus.text = "Enter latitude from −80 to 80 and longitude from −180 to less than 180. Use a decimal point.";
-                return;
-            }
-            int areaKm2 = int.Parse(area.value, CultureInfo.InvariantCulture);
+            if (!TryReadWorldArea(out double lat, out double lon, out int areaKm2)) return;
             string key = FormattableString.Invariant($"{lat:R}/{lon:R}/{areaKm2}/{failedWorldRequestId}");
             if (selectionKey != key)
             {
@@ -132,6 +133,59 @@ namespace FarmLand.Empire.Prototype
             if (failedWorldRequestId != null)
                 payload["replaceFailedRequestId"] = failedWorldRequestId;
             StartCoroutine(RunWorld(payload.ToString(Formatting.None)));
+        }
+
+        private bool TryReadWorldArea(out double lat, out double lon, out int areaKm2)
+        {
+            bool validLatitude = double.TryParse(latitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lat);
+            bool validLongitude = double.TryParse(longitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lon);
+            areaKm2 = int.Parse(area.value, CultureInfo.InvariantCulture);
+            if (validLatitude && validLongitude && lat >= -80 && lat <= 80 && lon >= -180 && lon < 180) return true;
+            worldStatus.text = "Enter latitude from −80 to 80 and longitude from −180 to less than 180. Use a decimal point.";
+            return false;
+        }
+
+        private IEnumerator PreviewWorld()
+        {
+            if (busy || session?.SignedIn != true || !TryReadWorldArea(out double lat, out double lon, out int areaKm2))
+                yield break;
+
+            var payload = new JObject { ["latitude"] = lat, ["longitude"] = lon, ["areaKm2"] = areaKm2 };
+            busy = true;
+            Render();
+            terrainPreview.text = "Checking dataset coverage…";
+            try
+            {
+                long status = 0;
+                byte[] response = null;
+                yield return WorldRequest("/v1/world/preview", payload.ToString(Formatting.None),
+                    (code, body) => { status = code; response = body; });
+                terrainPreview.text = status switch
+                {
+                    422 => "Elevation data does not cover this area. Try another location or a smaller area.",
+                    429 => "Terrain preview is busy. Try again in a moment.",
+                    _ => "Terrain preview is unavailable.",
+                };
+                if (status != 200 || response == null) yield break;
+
+                try
+                {
+                    JObject result = JObject.Parse(Encoding.UTF8.GetString(response));
+                    var overview = TerrainPackage.ReadOverview(result["overview"] as JObject);
+                    if (overview != null)
+                    {
+                        string source = (string)result["sourceId"];
+                        terrainPreview.text = $"Terrain preview · {areaKm2} km²\n{FormatTerrainOverview(overview)}\nElevation data: {source}";
+                    }
+                }
+                catch (Exception error) when (error is JsonException || error is InvalidCastException ||
+                                               error is FormatException || error is OverflowException) { }
+            }
+            finally
+            {
+                busy = false;
+                Render();
+            }
         }
 
         private IEnumerator RunWorld(string payload, bool automatic = false)
@@ -244,7 +298,7 @@ namespace FarmLand.Empire.Prototype
                 worldStatus.text = "The terrain manifest is invalid.";
             }
             if (package == null) yield break;
-            ShowTerrainOverview(package.Overview);
+            terrainOverview.text = FormatTerrainOverview(package.Overview);
 
             var view = new GameObject("Pilot Terrain");
             terrainView = view;
@@ -322,10 +376,9 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
-        private void ShowTerrainOverview(TerrainPackage.TerrainOverview overview)
+        private static string FormatTerrainOverview(TerrainPackage.TerrainOverview overview)
         {
-            terrainOverview.text = string.Empty;
-            if (overview == null) return;
+            if (overview == null) return string.Empty;
 
             var details = new List<string>
             {
@@ -338,7 +391,7 @@ namespace FarmLand.Empire.Prototype
             }
             if (overview.WaterPercent.HasValue)
                 details.Add($"Estimated water coverage {overview.WaterPercent.Value:0.#}%");
-            terrainOverview.text = string.Join("\n", details);
+            return string.Join("\n", details);
         }
 
         private IEnumerator DownloadTerrainAsset(string filename, Action<byte[]> complete)
@@ -407,6 +460,7 @@ namespace FarmLand.Empire.Prototype
             ClearTerrainNavigation();
             if (clearDetails && savedWorldLocation != null) savedWorldLocation.text = string.Empty;
             if (clearDetails && terrainSources != null) terrainSources.text = string.Empty;
+            if (clearDetails && terrainPreview != null) terrainPreview.text = string.Empty;
             if (clearDetails && terrainOverview != null) terrainOverview.text = string.Empty;
             if (terrainView != null)
             {
