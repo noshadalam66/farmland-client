@@ -9,6 +9,11 @@ namespace FarmLand.Empire.Prototype
 
         internal void Add(Mesh mesh) => meshes.Add(mesh);
 
+        internal void Remove(Mesh mesh)
+        {
+            if (meshes.Remove(mesh)) Destroy(mesh);
+        }
+
         private void OnDestroy()
         {
             foreach (Mesh mesh in meshes) Destroy(mesh);
