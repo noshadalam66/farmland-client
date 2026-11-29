@@ -29,6 +29,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("market")]
         public FarmMarket Market { get; private set; }
 
+        [JsonProperty("starterParcel")]
+        public FarmStarterParcel StarterParcel { get; private set; }
+
         [JsonProperty("expansion")]
         public FarmExpansion Expansion { get; private set; }
 
@@ -46,6 +49,18 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("townOrders")]
         public FarmTownOrders TownOrders { get; private set; }
+    }
+
+    public sealed class FarmStarterParcel
+    {
+        [JsonProperty("owned", Required = Required.Always)]
+        public bool Owned { get; private set; }
+
+        [JsonProperty("price", Required = Required.Always)]
+        public int Price { get; private set; }
+
+        [JsonProperty("voucherBalance", Required = Required.Always)]
+        public int VoucherBalance { get; private set; }
     }
 
     public sealed class FarmBakery
@@ -279,6 +294,8 @@ namespace FarmLand.Empire.Networking
         }
         public static FarmCommand Harvest(int revision, bool expansion = false) =>
             new FarmCommand("harvest", revision, plotId: expansion ? "expansion" : null);
+
+        public static FarmCommand BuyStarterParcel(int revision) => new FarmCommand("buy_starter_parcel", revision);
 
         public static FarmCommand BuyParcel(int revision) => new FarmCommand("buy_parcel", revision);
 

@@ -231,7 +231,9 @@ A failed check stops packaging. The API repository's real crop timer test
 covers the saved state and economy. Use the steps below to verify the
 player flow on Android, iOS, and web.
 
-1. On a fresh farm, plant rice in the starter plot. Close the game before it
+1. On a fresh account, use the starter voucher to buy the first parcel.
+   Confirm the voucher is consumed and the coin balance is unchanged.
+   Plant rice in the starter plot. Close the game before it
    matures. Reopen with the same account after two minutes and harvest rice.
 2. Sell it and verify that the balance increases at the listed market price
    and the inventory decreases by one. Buy the expansion with the proceeds.

@@ -272,6 +272,8 @@ namespace FarmLand.Empire.Prototype
             if (session != null) Render();
         }
 
+        private bool NeedsStarterParcel => farm?.StarterParcel?.Owned == false;
+
         private bool ExpansionSelected => farm?.Expansion?.Owned == true && plotSelector.index == 1;
 
         private FarmPlot SelectedPlot => ExpansionSelected ? farm.Expansion.Plot : farm?.Plot;
@@ -295,7 +297,7 @@ namespace FarmLand.Empire.Prototype
             FarmPlot selected = SelectedPlot;
             double remaining = RemainingSeconds(selected);
             bool canChooseCrop = farm?.Inventory.HasCropVariety == true;
-            bool emptyPlot = farm != null && selected == null;
+            bool emptyPlot = farm != null && !NeedsStarterParcel && selected == null;
             bool expansionOwned = farm?.Expansion?.Owned == true;
             if (expansionGeometry != null) expansionGeometry.SetActive(signedIn && expansionOwned);
             RenderCropVisual(expansionCropMarker, expansionCropVisual, signedIn && expansionOwned ? farm.Expansion.Plot : null);
@@ -315,7 +317,7 @@ namespace FarmLand.Empire.Prototype
                 otherPlot.text = $"{inactiveName} plot · {PlotStatus(inactivePlot, RemainingSeconds(inactivePlot))}";
             }
 
-            bool canBuy = farm?.Expansion != null && !expansionOwned && farm.Wallet != null;
+            bool canBuy = !NeedsStarterParcel && farm?.Expansion != null && !expansionOwned && farm.Wallet != null;
             purchaseParcel.style.display = canBuy ? DisplayStyle.Flex : DisplayStyle.None;
             if (canBuy)
             {
@@ -332,8 +334,10 @@ namespace FarmLand.Empire.Prototype
                 : $"Wheat: {farm.Inventory.Wheat}";
 
             plot.text = farm == null ? (busy ? "Loading farm…" : "Farm unavailable")
-                : PlotStatus(selected, remaining);
-            action.text = pending != null ? "Retry action" : selected == null ? "Plant" : "Harvest";
+                : NeedsStarterParcel ? "Starter parcel available" : PlotStatus(selected, remaining);
+            action.text = pending != null ? "Retry action"
+                : NeedsStarterParcel ? $"Buy starter parcel · {farm.StarterParcel.Price} voucher credits"
+                : selected == null ? "Plant" : "Harvest";
             action.SetEnabled(!busy && (pending != null ||
                 (!reloadRequired && farm != null && remaining <= 0)));
             refresh.SetEnabled(!busy && pending == null);
@@ -416,7 +420,9 @@ namespace FarmLand.Empire.Prototype
 
         private string FarmHint(double remaining)
         {
-            if (busy || reloadRequired || pending != null || farm?.Expansion == null || farm.Expansion.Owned)
+            if (NeedsStarterParcel && !busy && pending == null)
+                return "Use your starter voucher to buy your first plot.";
+            if (busy || reloadRequired || pending != null || NeedsStarterParcel || farm?.Expansion == null || farm.Expansion.Owned)
                 return string.Empty;
             if (farm.Wallet != null && farm.Wallet.Coins >= farm.Expansion.Price)
                 return "Buy the expansion to unlock a second plot.";
@@ -432,7 +438,7 @@ namespace FarmLand.Empire.Prototype
 
         private void BuyParcel()
         {
-            if (busy || reloadRequired || pending != null || farm?.Expansion == null ||
+            if (busy || reloadRequired || pending != null || NeedsStarterParcel || farm?.Expansion == null ||
                 farm.Expansion.Owned || farm.Wallet == null || farm.Wallet.Coins < farm.Expansion.Price) return;
 
             pending = FarmCommand.BuyParcel(farm.Revision);
@@ -454,7 +460,8 @@ namespace FarmLand.Empire.Prototype
                 (pending == null && RemainingSeconds(SelectedPlot) > 0)) return;
 
             bool retry = pending != null;
-            pending ??= SelectedPlot == null
+            pending ??= NeedsStarterParcel ? FarmCommand.BuyStarterParcel(farm.Revision)
+                : SelectedPlot == null
                 ? FarmCommand.Plant(farm.Revision, farm.Inventory.HasCropVariety ? cropSelector.value.ToLowerInvariant() : null,
                     ExpansionSelected)
                 : FarmCommand.Harvest(farm.Revision, ExpansionSelected);
@@ -543,8 +550,8 @@ namespace FarmLand.Empire.Prototype
                 "plot_empty" => "There is no crop to harvest.",
                 "insufficient_crop" => "There is no stock left to sell.",
                 "insufficient_coins" => "Earn more coins by selling crops.",
-                "parcel_already_owned" => "The expansion is already owned.",
-                "parcel_not_owned" => "Buy the expansion before planting there.",
+                "parcel_already_owned" => "That parcel is already owned.",
+                "parcel_not_owned" => "Buy the parcel before planting there.",
                 "livestock_capacity" => "The livestock pen is full.",
                 "animal_not_mature" => "Wait for the animal to mature before feeding it for production.",
                 "insufficient_animal_product" => "There is no stock left to sell.",
