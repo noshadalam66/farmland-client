@@ -297,3 +297,11 @@ With migration 000019, build a clinic followed by a hospital, then add a park
 after the road extension. Verify healthcare and recreation coverage and
 wellbeing on the same account across platforms. Regenerate an older Unity
 scene to see the park and hospital geometry.
+
+### Account profile
+
+With migration 000021 and the profile API deployed, open **Player profile**
+to set a display name and farm name. Open the panel on another device to
+load the same names. A stale edit shows the saved values without replacing
+a newer edit. The profile names are private and independent of the public
+leaderboard alias.

@@ -2,10 +2,23 @@ using System;
 using System.Collections;
 using System.Text;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine.Networking;
 
 namespace FarmLand.Empire.Networking
 {
+    public sealed class FarmPlayerProfile
+    {
+        [JsonProperty("displayName", Required = Required.Always)]
+        public string DisplayName { get; private set; }
+
+        [JsonProperty("farmName", Required = Required.Always)]
+        public string FarmName { get; private set; }
+
+        [JsonProperty("revision", Required = Required.Always)]
+        public int Revision { get; private set; }
+    }
+
     public sealed class FarmState
     {
         [JsonProperty("revision", Required = Required.Always)]
@@ -413,6 +426,33 @@ namespace FarmLand.Empire.Networking
 
             return Send(UnityWebRequest.kHttpVerbPOST, "/v1/farm/commands", idToken,
                 JsonConvert.SerializeObject(command), complete);
+        }
+
+        public IEnumerator LoadProfile(string token, Action<long, FarmPlayerProfile> complete) =>
+            SendProfile(UnityWebRequest.kHttpVerbGET, token, null, complete);
+
+        public IEnumerator SaveProfile(string token, string displayName, string farmName, int expectedRevision,
+            Action<long, FarmPlayerProfile> complete) =>
+            SendProfile(UnityWebRequest.kHttpVerbPUT, token,
+                new JObject
+                {
+                    ["displayName"] = displayName,
+                    ["farmName"] = farmName,
+                    ["expectedRevision"] = expectedRevision,
+                }.ToString(Formatting.None), complete);
+
+        private IEnumerator SendProfile(string method, string token, string body, Action<long, FarmPlayerProfile> complete)
+        {
+            return SendRequest(method, "/v1/profile", token, body, request =>
+            {
+                FarmPlayerProfile profile = null;
+                if (request.responseCode == 200 || request.responseCode == 409)
+                {
+                    try { profile = JsonConvert.DeserializeObject<FarmPlayerProfile>(request.downloadHandler.text); }
+                    catch (JsonException) { }
+                }
+                complete(request.responseCode, profile);
+            });
         }
 
         public IEnumerator LoadHarvestLeaderboard(string idToken, Action<long, HarvestLeaderboard> complete)

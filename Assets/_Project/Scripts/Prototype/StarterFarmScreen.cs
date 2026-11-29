@@ -210,6 +210,7 @@ namespace FarmLand.Empire.Prototype
             BuildMillPanel();
             BuildBakeryPanel();
             BuildTownPanel();
+            BuildProfilePanel();
             BuildLeaderboardPanel();
             status = new Label();
             status.style.whiteSpace = WhiteSpace.Normal;
@@ -267,6 +268,7 @@ namespace FarmLand.Empire.Prototype
             refreshOnResume = false;
             busy = false;
             ClearLeaderboard();
+            DisplayProfile(null);
             if (password != null) password.value = string.Empty;
             if (status != null) status.text = string.Empty;
             if (session != null) Render();
