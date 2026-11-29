@@ -350,3 +350,10 @@ elevations, steep ground, and water coverage before requesting generation.
 The preview checks the backend's configured datasets. Changing the center
 or size clears the preview so the previous result cannot be mistaken for
 the new area.
+
+For a custom boundary, choose **Custom** and enter a square side of
+500–3000 metres. Choose a center on the map or enter coordinates and
+preview the terrain. Verify the map outline and preview area, then
+generate and reopen the world from the same account on another platform.
+The 1, 4, and 9 km² presets still work. Custom worlds require the
+updated client on each platform.
