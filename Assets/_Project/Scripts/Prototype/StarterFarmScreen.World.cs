@@ -24,6 +24,7 @@ namespace FarmLand.Empire.Prototype
         private TextField longitude;
         private DropdownField area;
         private Label worldStatus;
+        private Button requestTerrain;
         private Label savedWorldLocation;
         private Label terrainSources;
         private GameObject terrainView;
@@ -49,7 +50,8 @@ namespace FarmLand.Empire.Prototype
             worldPanel.Add(area);
             worldPanel.Add(new Button(SelectSanFrancisco) { text = "Use San Francisco test area" });
             AddMapButton();
-            worldPanel.Add(new Button(SubmitWorld) { text = "Request terrain" });
+            requestTerrain = new Button(SubmitWorld) { text = "Request terrain" };
+            worldPanel.Add(requestTerrain);
             worldPanel.Add(new Button(() => StartCoroutine(RunWorld(null))) { text = "Check world" });
             worldStatus = new Label();
             worldStatus.style.whiteSpace = WhiteSpace.Normal;
@@ -96,7 +98,11 @@ namespace FarmLand.Empire.Prototype
 
         private void SubmitWorld()
         {
-            if (busy) return;
+            if (busy || reloadRequired || pending != null)
+            {
+                worldStatus.text = "Sync the farm before requesting terrain.";
+                return;
+            }
             if (!double.TryParse(latitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lat) ||
                 !double.TryParse(longitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lon) ||
                 !(lat >= -80 && lat <= 80 && lon >= -180 && lon < 180))

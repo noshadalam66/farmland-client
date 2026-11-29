@@ -305,3 +305,19 @@ to set a display name and farm name. Open the panel on another device to
 load the same names. A stale edit shows the saved values without replacing
 a newer edit. The profile names are private and independent of the public
 leaderboard alias.
+
+
+### Phase 1 reconnect acceptance
+
+With a confirmed farm loaded, disconnect the device and select **Refresh
+farm**. The last confirmed state stays on screen with a read-only notice
+and its UTC sync time. Farm actions remain unavailable. Restore the
+connection and verify that a read retries automatically after a temporary
+failure, updates the farm, and restores the controls. Signing out clears
+the in-memory snapshot.
+
+To check an interrupted save, have a staging proxy drop the response after
+the API commits a plant or harvest command. Restore connectivity and select
+**Retry action**. The client reuses the same command ID and then fetches the
+latest farm. Confirm that the result appears once and that progress made
+from the same account on another platform is preserved.

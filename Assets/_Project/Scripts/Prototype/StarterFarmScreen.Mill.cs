@@ -54,7 +54,7 @@ namespace FarmLand.Empire.Prototype
 
         private double MillSecondsRemaining(FarmMill mill) =>
             mill.ReadyAt.HasValue
-                ? (mill.ReadyAt.Value - farm.ServerTime).TotalSeconds - (Time.realtimeSinceStartupAsDouble - receivedAt)
+                ? (mill.ReadyAt.Value - farm.ServerTime).TotalSeconds - FarmElapsedSeconds
                 : 0;
 
         private void SubmitMillAction()
