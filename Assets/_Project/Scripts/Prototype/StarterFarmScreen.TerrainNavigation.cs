@@ -98,8 +98,8 @@ namespace FarmLand.Empire.Prototype
 
         private Bounds TerrainTileEnvelope(Vector2Int tile)
         {
-            const float width = 1000;
-            float halfExtent = navigationPackage.ChunksPerAxis * width / 2;
+            float width = navigationPackage.TileWidthMeters;
+            float halfExtent = navigationPackage.SideMeters / 2f;
             var overview = navigationPackage.Overview;
             float minHeight = (float)(overview?.MinElevation ?? 0) - 1;
             float maxHeight = (float)(overview?.MaxElevation ?? 0) + 1;

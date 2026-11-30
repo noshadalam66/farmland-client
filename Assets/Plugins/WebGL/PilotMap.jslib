@@ -27,7 +27,7 @@ mergeInto(LibraryManager.library, {
   },
 
   FarmlandMapOpen__deps: ['$FarmlandPilotMap'],
-  FarmlandMapOpen: function (keyPointer, areaKm2) {
+  FarmlandMapOpen: function (keyPointer, sideMeters) {
     var state = FarmlandPilotMap;
     state.close(0);
     state.selected = null;
@@ -144,7 +144,7 @@ mergeInto(LibraryManager.library, {
           }
           state.selected = { lat: lat, lng: lng };
           // Approximate the worker's square projected area in geographic coordinates.
-          var halfSideDegrees = Math.sqrt(areaKm2) * 500 / 111320;
+          var halfSideDegrees = sideMeters / 2 / 111320;
           var halfWidthDegrees = halfSideDegrees / Math.cos(lat * Math.PI / 180);
           var wrapLongitude = function (degrees) { return (degrees + 540) % 360 - 180; };
           state.marker.setBounds({
@@ -154,7 +154,7 @@ mergeInto(LibraryManager.library, {
             east: wrapLongitude(lng + halfWidthDegrees)
           });
           state.marker.setVisible(true);
-          status.textContent = lat.toFixed(6) + ', ' + lng.toFixed(6) + ' · ' + areaKm2 + ' km²';
+          status.textContent = lat.toFixed(6) + ', ' + lng.toFixed(6) + ' · ' + (sideMeters * sideMeters / 1000000).toFixed(3).replace(/\.?0+$/, '') + ' km²';
           confirm.disabled = false;
         });
       } catch (error) {

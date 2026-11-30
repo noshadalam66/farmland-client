@@ -23,6 +23,7 @@ namespace FarmLand.Empire.Prototype
         private TextField latitude;
         private TextField longitude;
         private DropdownField area;
+        private TextField customWidth;
         private Label worldStatus;
         private Button requestTerrain;
         private Label savedWorldLocation;
@@ -46,10 +47,13 @@ namespace FarmLand.Empire.Prototype
             controls.Add(worldPanel);
             latitude = new TextField("Latitude");
             longitude = new TextField("Longitude");
-            area = new DropdownField("Area (km²)", new List<string> { "1", "4", "9" }, 0);
+            area = new DropdownField("Area (km²)", new List<string> { "1", "4", "9", "Custom" }, 0);
             worldPanel.Add(latitude);
             worldPanel.Add(longitude);
             worldPanel.Add(area);
+            customWidth = new TextField("Square width (m)") { value = "1500", maxLength = 4 };
+            customWidth.style.display = DisplayStyle.None;
+            worldPanel.Add(customWidth);
             worldPanel.Add(new Button(SelectSanFrancisco) { text = "Use San Francisco test area" });
             AddMapButton();
             worldPanel.Add(new Button(() => StartCoroutine(PreviewWorld())) { text = "Preview terrain" });
@@ -58,7 +62,12 @@ namespace FarmLand.Empire.Prototype
             worldPanel.Add(terrainPreview);
             latitude.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
             longitude.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
-            area.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
+            customWidth.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
+            area.RegisterValueChangedCallback(change =>
+            {
+                terrainPreview.text = string.Empty;
+                customWidth.style.display = change.newValue == "Custom" ? DisplayStyle.Flex : DisplayStyle.None;
+            });
             requestTerrain = new Button(SubmitWorld) { text = "Request terrain" };
             worldPanel.Add(requestTerrain);
             worldPanel.Add(new Button(() => StartCoroutine(RunWorld(null))) { text = "Check world" });
@@ -116,8 +125,8 @@ namespace FarmLand.Empire.Prototype
                 worldStatus.text = "Sync the farm before requesting terrain.";
                 return;
             }
-            if (!TryReadWorldArea(out double lat, out double lon, out int areaKm2)) return;
-            string key = FormattableString.Invariant($"{lat:R}/{lon:R}/{areaKm2}/{failedWorldRequestId}");
+            if (!TryReadWorldArea(out double lat, out double lon, out int areaKm2, out int? sideMeters)) return;
+            string key = FormattableString.Invariant($"{lat:R}/{lon:R}/{areaKm2}/{sideMeters}/{failedWorldRequestId}");
             if (selectionKey != key)
             {
                 selectionKey = key;
@@ -130,27 +139,55 @@ namespace FarmLand.Empire.Prototype
                 ["longitude"] = lon,
                 ["areaKm2"] = areaKm2,
             };
+            if (sideMeters.HasValue) payload["sideMeters"] = sideMeters.Value;
             if (failedWorldRequestId != null)
                 payload["replaceFailedRequestId"] = failedWorldRequestId;
             StartCoroutine(RunWorld(payload.ToString(Formatting.None)));
         }
 
-        private bool TryReadWorldArea(out double lat, out double lon, out int areaKm2)
+        private bool TryReadWorldWidth(out int sideMeters)
         {
-            bool validLatitude = double.TryParse(latitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lat);
-            bool validLongitude = double.TryParse(longitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lon);
-            areaKm2 = int.Parse(area.value, CultureInfo.InvariantCulture);
-            if (validLatitude && validLongitude && lat >= -80 && lat <= 80 && lon >= -180 && lon < 180) return true;
-            worldStatus.text = "Enter latitude from −80 to 80 and longitude from −180 to less than 180. Use a decimal point.";
+            if (area.value != "Custom")
+            {
+                sideMeters = 1000 * (area.index + 1);
+                return true;
+            }
+            if (int.TryParse(customWidth.value, NumberStyles.None, CultureInfo.InvariantCulture, out sideMeters) &&
+                sideMeters >= 500 && sideMeters <= 3000) return true;
+
+            worldStatus.text = "Enter a square width from 500 to 3000 metres.";
             return false;
         }
 
+        private bool TryReadWorldArea(out double lat, out double lon, out int areaKm2, out int? sideMeters)
+        {
+            bool validLatitude = double.TryParse(latitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lat);
+            bool validLongitude = double.TryParse(longitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lon);
+            areaKm2 = 0;
+            sideMeters = null;
+            if (!validLatitude || !validLongitude || !(lat >= -80 && lat <= 80 && lon >= -180 && lon < 180))
+            {
+                worldStatus.text = "Enter latitude from −80 to 80 and longitude from −180 to less than 180. Use a decimal point.";
+                return false;
+            }
+            if (!TryReadWorldWidth(out int width)) return false;
+            int axis = (width + 999) / 1000;
+            areaKm2 = axis * axis;
+            if (area.value == "Custom") sideMeters = width;
+            return true;
+        }
+
+        private static string WorldAreaLabel(int tileCount, int? sideMeters) =>
+            sideMeters.HasValue ? $"{sideMeters.Value * sideMeters.Value / 1_000_000.0:0.######} km²"
+                : $"{tileCount} km²";
+
         private IEnumerator PreviewWorld()
         {
-            if (busy || session?.SignedIn != true || !TryReadWorldArea(out double lat, out double lon, out int areaKm2))
+            if (busy || session?.SignedIn != true || !TryReadWorldArea(out double lat, out double lon, out int areaKm2, out int? sideMeters))
                 yield break;
 
             var payload = new JObject { ["latitude"] = lat, ["longitude"] = lon, ["areaKm2"] = areaKm2 };
+            if (sideMeters.HasValue) payload["sideMeters"] = sideMeters.Value;
             busy = true;
             Render();
             terrainPreview.text = "Checking dataset coverage…";
@@ -175,7 +212,7 @@ namespace FarmLand.Empire.Prototype
                     if (overview != null)
                     {
                         string source = (string)result["sourceId"];
-                        terrainPreview.text = $"Terrain preview · {areaKm2} km²\n{FormatTerrainOverview(overview)}\nElevation data: {source}";
+                        terrainPreview.text = $"Terrain preview · {WorldAreaLabel(areaKm2, sideMeters)}\n{FormatTerrainOverview(overview)}\nElevation data: {source}";
                     }
                 }
                 catch (Exception error) when (error is JsonException || error is InvalidCastException ||
@@ -240,8 +277,9 @@ namespace FarmLand.Empire.Prototype
                 if (world?["latitude"] is JValue savedLatitude &&
                     world["longitude"] is JValue savedLongitude && world["areaKm2"] is JValue savedArea)
                 {
+                    string areaLabel = WorldAreaLabel(savedArea.Value<int>(), world.Value<int?>("sideMeters"));
                     savedWorldLocation.text = FormattableString.Invariant(
-                        $"Saved area · {savedArea} km² · {savedLatitude}, {savedLongitude}");
+                        $"Saved area · {areaLabel} · {savedLatitude}, {savedLongitude}");
                 }
 
                 switch (worldState)
@@ -304,7 +342,7 @@ namespace FarmLand.Empire.Prototype
             terrainView = view;
             view.transform.SetParent(transform, false);
             terrainMeshLifetime = view.AddComponent<TerrainMeshLifetime>();
-            float scale = 8f / (1000f * package.ChunksPerAxis);
+            float scale = 8f / package.SideMeters;
             view.transform.localScale = Vector3.one * scale;
             if (package.Overview != null)
                 view.transform.position = Vector3.down *

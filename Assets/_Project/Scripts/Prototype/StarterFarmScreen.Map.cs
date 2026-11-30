@@ -14,7 +14,7 @@ namespace FarmLand.Empire.Prototype
         private bool mapOpen;
         private bool previousKeyboardCapture;
 
-        [DllImport("__Internal")] private static extern void FarmlandMapOpen(string key, int areaKm2);
+        [DllImport("__Internal")] private static extern void FarmlandMapOpen(string key, int sideMeters);
         [DllImport("__Internal")] private static extern int FarmlandMapRead(out double latitude, out double longitude);
         [DllImport("__Internal")] private static extern void FarmlandMapClose();
 #endif
@@ -60,11 +60,11 @@ namespace FarmLand.Empire.Prototype
 #if UNITY_WEBGL && !UNITY_EDITOR
         private void OpenPilotMap()
         {
-            if (busy || mapOpen) return;
+            if (busy || mapOpen || !TryReadWorldWidth(out int width)) return;
             previousKeyboardCapture = WebGLInput.captureAllKeyboardInput;
             WebGLInput.captureAllKeyboardInput = false;
             mapOpen = true;
-            FarmlandMapOpen(googleMapsBrowserKey.Trim(), int.Parse(area.value, CultureInfo.InvariantCulture));
+            FarmlandMapOpen(googleMapsBrowserKey.Trim(), width);
         }
 #endif
     }
