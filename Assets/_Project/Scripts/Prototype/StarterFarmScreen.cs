@@ -674,6 +674,7 @@ namespace FarmLand.Empire.Prototype
                 "bakery_requires_mill" => "Build a grain mill before buying the bakery.",
                 "bakery_already_owned" => "The bakery is already owned.",
                 "bakery_not_owned" => "Buy the bakery first.",
+                "bakery_queue_full" => "The bakery already has two scheduled loaves.",
                 "bakery_busy" => "Collect the current loaf before starting another batch.",
                 "bakery_idle" => "Start baking first.",
                 "bakery_ingredients" => "Make flour and collect milk and eggs before baking.",

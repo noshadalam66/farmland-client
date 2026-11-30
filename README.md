@@ -277,16 +277,17 @@ Android, iOS, and web:
 
 ### Phase 5 release acceptance
 
-Use the API with migration 000017 applied.
+Use the API with migration 000025 applied.
 
-1. Buy a grain mill and use it to produce flour. Collect milk and eggs from
-   livestock. Check the totals in **Warehouse inventory**.
-2. Buy the bakery and start a batch. Verify that each ingredient decreases
-   by one. Reopen the same account on another platform and confirm the
-   saved batch countdown. Collect one loaf when the batch finishes.
-3. Sell the loaf and confirm the bread and wallet balances. Produce another
-   loaf and, with five town residents, fulfil the bread supply order.
-   Verify that the order is marked filled and cannot pay out twice.
+1. Buy a grain mill and produce flour. Collect milk and eggs from
+   livestock and confirm the totals in **Warehouse inventory**.
+2. Buy the bakery, start a batch, then select **Queue another loaf**.
+   Verify that each batch consumes one of each ingredient. Open the same
+   account on another platform and confirm both countdowns. Return when
+   both are ready and collect two loaves in order.
+3. Sell one loaf and, with five town residents, deliver the other to
+   the bread supply order. Verify the quoted reward, wallet change and
+   filled status. Weekend UTC orders show a higher reward.
 4. Fill starter bread storage, finish another batch, and verify that it
    stays ready until storage is freed or upgraded. Purchase the upgrade
    and confirm the increased capacity from another platform.

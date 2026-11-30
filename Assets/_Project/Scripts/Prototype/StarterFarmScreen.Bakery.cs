@@ -12,6 +12,8 @@ namespace FarmLand.Empire.Prototype
         private Label bakeryRecipe;
         private Button bakeryAction;
         private Button sellBread;
+        private Button queueBaking;
+        private Label queueStatus;
         private Foldout warehousePanel;
         private Label warehouseStock;
         private Button upgradeStorage;
@@ -28,6 +30,10 @@ namespace FarmLand.Empire.Prototype
             bakeryPanel.Add(bakerySummary);
             bakeryPanel.Add(bakeryRecipe);
             bakeryPanel.Add(bakeryAction);
+            queueBaking = new Button(SubmitQueueBaking) { text = "Queue another loaf" };
+            queueStatus = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            bakeryPanel.Add(queueBaking);
+            bakeryPanel.Add(queueStatus);
             bakeryPanel.Add(sellBread);
             controls.Add(bakeryPanel);
 
@@ -64,6 +70,15 @@ namespace FarmLand.Empire.Prototype
                 : bakery.ReadyAt.HasValue ? "Collect bread" : "Start baking";
             bool canAct = !busy && !reloadRequired && pending == null;
             bakeryAction.SetEnabled(canAct && CanUseBakery(bakery));
+            queueBaking.style.display = bakery.ReadyAt.HasValue && !bakery.QueuedReadyAt.HasValue
+                ? DisplayStyle.Flex : DisplayStyle.None;
+            queueBaking.SetEnabled(canAct && HasBakeryIngredients(bakery));
+            queueStatus.style.display = bakery.QueuedReadyAt.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+            if (bakery.QueuedReadyAt.HasValue)
+            {
+                double queued = (bakery.QueuedReadyAt.Value - farm.ServerTime).TotalSeconds - FarmElapsedSeconds;
+                queueStatus.text = queued > 0 ? $"Second loaf ready in {Math.Ceiling(queued)}s" : "Second loaf ready";
+            }
             upgradeStorage.text = bakery.StorageUpgraded ? "Bread storage upgraded"
                 : $"Upgrade bread storage · {bakery.StoragePrice} coins";
             upgradeStorage.SetEnabled(canAct && CanUpgradeStorage(bakery));
@@ -81,8 +96,21 @@ namespace FarmLand.Empire.Prototype
             if (!bakery.Owned) return bakery.MillOwned && bakery.Price > 0 && farm.Wallet.Coins >= bakery.Price;
             if (bakery.ReadyAt.HasValue)
                 return BakerySecondsRemaining(bakery) <= 0 && farm.Inventory.Bread < bakery.BreadCapacity;
-            return farm.Inventory.Flour >= bakery.Recipe.Flour && farm.Inventory.Milk >= bakery.Recipe.Milk &&
+            return HasBakeryIngredients(bakery);
+        }
+
+        private bool HasBakeryIngredients(FarmBakery bakery) =>
+            farm.Inventory.Flour >= bakery.Recipe.Flour && farm.Inventory.Milk >= bakery.Recipe.Milk &&
                 farm.Inventory.Eggs >= bakery.Recipe.Eggs;
+
+        private void SubmitQueueBaking()
+        {
+            FarmBakery bakery = farm?.Bakery;
+            if (busy || reloadRequired || pending != null || bakery?.Recipe == null || !bakery.ReadyAt.HasValue ||
+                bakery.QueuedReadyAt.HasValue || !HasBakeryIngredients(bakery)) return;
+
+            pending = FarmCommand.QueueBaking(farm.Revision);
+            StartCoroutine(Run(pending));
         }
 
         private void SubmitBakery()
