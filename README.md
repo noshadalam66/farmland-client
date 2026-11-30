@@ -389,3 +389,18 @@ areas without a verified site remain available for terrain inspection.
 - Complete the staging account handoff and verify Play internal testing,
   TestFlight, and the WebGL release artifact with production signing,
   privacy disclosures, and store metadata before submitting to stores.
+
+### Phase 8 shared-account baseline
+
+Build WebGL, Android, and iOS from the same revision with the release
+instructions above. Use one dedicated staging account throughout the
+handoff. Generate a world and plant a crop on Android, then verify the
+same terrain, countdown, wallet, and inventory on WebGL and iOS. After
+the crop matures, harvest it on iOS and confirm the inventory change
+once on Android and WebGL after signing in again.
+
+Use the API repository's `test/phase-eight-acceptance.mjs` to compare
+three independently authenticated sessions and the downloaded terrain
+bytes. Record the client revision, platform and OS versions, and the
+staging deployment tested. Keep device credentials and ID tokens out
+of the acceptance record.
