@@ -58,14 +58,17 @@ namespace FarmLand.Empire.Prototype
                 string parents = $"{ShortAnimalId(breeding.MotherId)} and {ShortAnimalId(breeding.FatherId)}";
                 breedingStatus.text = remaining > 0 ? $"{parents} · Ready in {Math.Ceiling(remaining)}s"
                     : $"{parents} · Offspring ready";
-                breedingAction.text = "Collect offspring";
+                bool poultry = Array.Exists(livestock.Animals,
+                    animal => animal.AnimalId == breeding.MotherId && animal.Species == "chicken");
+                breedingAction.text = poultry ? "Collect chick" : "Collect offspring";
                 breedingAction.SetEnabled(canAct && remaining <= 0);
                 return;
             }
 
             string problem = PairProblem(livestock, elapsed);
             breedingStatus.text = problem ?? "This pair is ready to breed.";
-            breedingAction.text = "Start breeding";
+            breedingAction.text = AnimalAt(displayedAnimals, firstParent.index)?.Species == "chicken"
+                ? "Incubate · 1 egg" : "Start breeding";
             breedingAction.SetEnabled(canAct && problem == null);
         }
 
@@ -84,6 +87,8 @@ namespace FarmLand.Empire.Prototype
                 return "Both animals must mature.";
             if (animalAncestry[first.AnimalId].Overlaps(animalAncestry[second.AnimalId]))
                 return "Choose animals without shared ancestry.";
+            if (first.Species == "chicken" && farm.Inventory.Eggs.GetValueOrDefault() < 1)
+                return "Collect an egg to start incubation.";
             return null;
         }
 

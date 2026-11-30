@@ -258,16 +258,18 @@ player flow on Android, iOS, and web.
 
 ### Phase 4 release acceptance
 
-Use the API with migration 000016 applied. On the same account across
+Use the API with migration 000024 applied. On the same account across
 Android, iOS, and web:
 
-1. Buy a goat and a chicken. Feed each one wheat. Leave the game during
-   production, then return to collect milk and eggs. Verify the stock
-   and coin balance after selling one of each.
-2. Buy another chicken of the opposite sex. Breed the pair, collect the
-   offspring, and open its **Family tree**. Confirm both parent records
-   are present after signing in on another platform. Verify that the
-   offspring shows its maturity countdown and that the breeding panel
+1. Buy a goat and a chicken. Feed each one wheat and water the chicken
+   before its timer ends. Leave the game during production, then return
+   to collect one milk and two eggs. Verify the stock and coin balance
+   after selling one of each.
+2. Buy another chicken of the opposite sex. Select the pair and incubate
+   one egg. Confirm the egg is consumed, then collect the chick and open
+   its **Family tree**. Confirm both parent records and the offspring
+   entry on the parents' profiles after signing in on another platform.
+   Verify the chick's maturity countdown and check that the breeding panel
    rejects a pair with shared ancestry.
 3. Buy the grain mill. Start a batch using two wheat and collect the
    flour when ready. Sell the flour and confirm the updated inventory
