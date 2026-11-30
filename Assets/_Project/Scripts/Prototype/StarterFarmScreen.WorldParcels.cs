@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using System.Text;
 using FarmLand.Empire.Networking;
+using FarmLand.Empire.World;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine.UIElements;
@@ -78,6 +79,8 @@ namespace FarmLand.Empire.Prototype
                 int price = parcel.Value<int>("price");
                 string details = owned ? "Owned" : reserved ? "Reserved for the starter farm"
                     : eligible ? $"{price} coins" : "Terrain unsuitable or not verified";
+                var overview = TerrainPackage.ReadOverview(parcel["overview"] as JObject);
+                if (overview != null) details += "\n" + FormatTerrainOverview(overview);
                 worldParcelRows.Add(new Label($"Parcel {code} · {details}") { style = { whiteSpace = WhiteSpace.Normal } });
                 if (eligible && !owned && farm?.Expansion?.Owned == true)
                     worldParcelRows.Add(new Button(() => StartCoroutine(PurchaseWorldParcel(code, price))) { text = $"Buy parcel {code}" });
