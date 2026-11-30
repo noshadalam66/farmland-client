@@ -35,6 +35,11 @@ namespace FarmLand.Empire.Prototype
         private float terrainCameraAspect;
         private bool hasTerrainCamera;
         private bool terrainWindowReady;
+        private bool focusedFarm;
+        private bool farmPlacedOnTerrain;
+        private GameObject terrainFarmFoundation;
+        private Vector3 originalFarmPosition;
+        private Vector3 originalFarmScale;
         private readonly Plane[] terrainFrustum = new Plane[6];
 
         private void BuildTerrainMinimap()
@@ -55,6 +60,8 @@ namespace FarmLand.Empire.Prototype
             terrainCameraSize = plotCamera.orthographicSize;
             terrainMinimap.Add(new Label("Minimap · North at top"));
             terrainMinimap.Add(terrainNavigationStatus);
+            if (package.FarmSite != null)
+                terrainMinimap.Add(new Button(() => StartCoroutine(NavigateTerrain(null, focusFarm: true))) { text = "Focus farm" });
             terrainMinimap.Add(new Button(() => StartCoroutine(NavigateTerrain(null))) { text = "Show whole world" });
             for (int y = 0; y < package.ChunksPerAxis; y++)
             {
@@ -73,14 +80,14 @@ namespace FarmLand.Empire.Prototype
 
         }
 
-        private IEnumerator NavigateTerrain(Vector2Int? tile)
+        private IEnumerator NavigateTerrain(Vector2Int? tile, bool focusFarm = false)
         {
             if (busy || session?.SignedIn != true || navigationPackage == null) yield break;
             busy = true;
             Render();
             try
             {
-                yield return StreamTerrainWindow(tile);
+                yield return StreamTerrainWindow(tile, focusFarm: focusFarm);
             }
             finally
             {
@@ -91,9 +98,9 @@ namespace FarmLand.Empire.Prototype
 
         private void RefreshTerrainNavigation()
         {
-            if (!busy && navigationPackage != null && hasTerrainCamera && plotCamera != null && focusedTile.HasValue &&
+            if (!busy && navigationPackage != null && hasTerrainCamera && plotCamera != null && (focusedTile.HasValue || focusedFarm) &&
                 !Mathf.Approximately(plotCamera.aspect, terrainCameraAspect))
-                StartCoroutine(NavigateTerrain(focusedTile));
+                StartCoroutine(NavigateTerrain(focusedTile, focusedFarm));
         }
 
         private Bounds TerrainTileEnvelope(Vector2Int tile)
@@ -110,7 +117,7 @@ namespace FarmLand.Empire.Prototype
             return new Bounds(view.TransformPoint(center), Vector3.Scale(size, view.lossyScale));
         }
 
-        private IEnumerator StreamTerrainWindow(Vector2Int? focus, Action loaded = null)
+        private IEnumerator StreamTerrainWindow(Vector2Int? focus, Action loaded = null, bool focusFarm = false)
         {
             float aspect = hasTerrainCamera ? plotCamera.aspect : 1;
             Vector3 position = terrainCameraHome;
@@ -122,7 +129,13 @@ namespace FarmLand.Empire.Prototype
                 size = Mathf.Min(terrainCameraSize, bounds.size.x * 0.48f);
             }
 
-            bool selectVisible = focus.HasValue && navigationPackage.Overview != null;
+            if (focusFarm)
+            {
+                position += TerrainFarmPosition();
+                size = Mathf.Min(terrainCameraSize, terrainCameraSize * TerrainFarmScale() / Mathf.Min(1, Mathf.Max(0.1f, aspect)));
+            }
+
+            bool selectVisible = (focus.HasValue || focusFarm) && navigationPackage.Overview != null;
             if (selectVisible)
             {
                 Vector3 originalPosition = plotCamera.transform.position;
@@ -137,11 +150,19 @@ namespace FarmLand.Empire.Prototype
             var wanted = new List<Vector2Int>();
             if (focus.HasValue) wanted.Add(focus.Value);
             int axis = navigationPackage.ChunksPerAxis;
+            if (focusFarm)
+            {
+                Vector3 site = navigationPackage.FarmSite.PositionMeters;
+                float halfWidth = navigationPackage.SideMeters / 2f;
+                float tileWidth = navigationPackage.TileWidthMeters;
+                wanted.Add(new Vector2Int(Mathf.Clamp(Mathf.FloorToInt((site.x + halfWidth) / tileWidth), 0, axis - 1),
+                    Mathf.Clamp(Mathf.FloorToInt((halfWidth - site.z) / tileWidth), 0, axis - 1)));
+            }
             for (int y = 0; y < axis; y++)
             for (int x = 0; x < axis; x++)
             {
                 var tile = new Vector2Int(x, y);
-                if (focus.HasValue && tile == focus.Value) continue;
+                if (wanted.Contains(tile)) continue;
                 Bounds envelope = TerrainTileEnvelope(tile);
                 envelope.Expand(0.25f);
                 if (!selectVisible || GeometryUtility.TestPlanesAABB(terrainFrustum, envelope))
@@ -176,6 +197,7 @@ namespace FarmLand.Empire.Prototype
                 plotCamera.orthographicSize = size;
             }
             focusedTile = focus;
+            focusedFarm = focusFarm;
             terrainCameraAspect = aspect;
 
             foreach (var entry in terrainTiles)
@@ -194,12 +216,49 @@ namespace FarmLand.Empire.Prototype
                 }
             }
 
-            string current = focus.HasValue ? $"Tile {focus.Value.y + 1}, {focus.Value.x + 1}" : "World overview";
+            string current = focusFarm ? "Starter farm" : focus.HasValue ? $"Tile {focus.Value.y + 1}, {focus.Value.x + 1}" : "World overview";
             terrainNavigationStatus.text = $"{current} · {wanted.Count}/{axis * axis} tiles rendered";
-            fixedFarm.SetActive(false);
+            PlaceFarmOnTerrain();
             worldStatus.text = "Terrain loaded.";
             terrainWindowReady = true;
             loaded?.Invoke();
+        }
+
+        private float TerrainFarmScale() =>
+            navigationPackage.FarmSite.FootprintMeters * terrainView.transform.lossyScale.x / 12f;
+
+        private Vector3 TerrainFarmPosition()
+        {
+            // Clear the highest sample within the reserved footprint, including the raised farm slab.
+            Vector3 site = navigationPackage.FarmSite.PositionMeters;
+            site.y += navigationPackage.FarmSite.FootprintMeters * 0.02f;
+            return terrainView.transform.TransformPoint(site);
+        }
+
+        private void PlaceFarmOnTerrain()
+        {
+            if (navigationPackage.FarmSite == null)
+            {
+                fixedFarm.SetActive(false);
+                return;
+            }
+            if (!farmPlacedOnTerrain)
+            {
+                originalFarmPosition = fixedFarm.transform.localPosition;
+                originalFarmScale = fixedFarm.transform.localScale;
+                fixedFarm.transform.position = TerrainFarmPosition();
+                fixedFarm.transform.localScale = originalFarmScale * TerrainFarmScale();
+
+                terrainFarmFoundation = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                terrainFarmFoundation.name = "Starter farm foundation";
+                terrainFarmFoundation.transform.SetParent(fixedFarm.transform, false);
+                terrainFarmFoundation.transform.localPosition = new Vector3(0, -1.05f, 0);
+                terrainFarmFoundation.transform.localScale = new Vector3(7.95f, 1.7f, 7.95f);
+                terrainFarmFoundation.GetComponent<Renderer>().sharedMaterial = terrainMaterial;
+                Destroy(terrainFarmFoundation.GetComponent<Collider>());
+                farmPlacedOnTerrain = true;
+            }
+            fixedFarm.SetActive(true);
         }
 
         private IEnumerator CacheTerrainTile(Vector2Int position)
@@ -265,6 +324,19 @@ namespace FarmLand.Empire.Prototype
                 plotCamera.transform.position = terrainCameraHome;
                 plotCamera.orthographicSize = terrainCameraSize;
             }
+            if (farmPlacedOnTerrain && fixedFarm != null)
+            {
+                fixedFarm.transform.localPosition = originalFarmPosition;
+                fixedFarm.transform.localScale = originalFarmScale;
+            }
+            if (terrainFarmFoundation != null)
+            {
+                terrainFarmFoundation.SetActive(false);
+                Destroy(terrainFarmFoundation);
+                terrainFarmFoundation = null;
+            }
+            farmPlacedOnTerrain = false;
+            focusedFarm = false;
             hasTerrainCamera = false;
             terrainWindowReady = false;
             navigationPackage = null;

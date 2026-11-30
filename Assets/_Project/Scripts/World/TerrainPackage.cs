@@ -12,7 +12,7 @@ namespace FarmLand.Empire.World
         private const int Samples = 33;
         private readonly int chunksPerAxis;
 
-        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview)
+        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site)
         {
             this.chunksPerAxis = chunksPerAxis;
             SideMeters = sideMeters;
@@ -20,6 +20,7 @@ namespace FarmLand.Empire.World
             ElevationSource = elevationSource;
             WaterSource = waterSource;
             Overview = overview;
+            FarmSite = site;
         }
 
         public int ChunksPerAxis => chunksPerAxis;
@@ -29,6 +30,19 @@ namespace FarmLand.Empire.World
         public string ElevationSource { get; }
         public string WaterSource { get; }
         public TerrainOverview Overview { get; }
+        public StarterSite FarmSite { get; }
+
+        public sealed class StarterSite
+        {
+            public Vector3 PositionMeters { get; }
+            public float FootprintMeters { get; }
+
+            internal StarterSite(Vector3 positionMeters, float footprintMeters)
+            {
+                PositionMeters = positionMeters;
+                FootprintMeters = footprintMeters;
+            }
+        }
 
         public sealed class TerrainOverview
         {
@@ -84,7 +98,25 @@ namespace FarmLand.Empire.World
             }
             return new TerrainPackage(axis, sideMeters, hasWaterMask,
                 manifest.Value<string>("sourceId"), (water as JObject)?.Value<string>("sourceId"),
-                ReadOverview(manifest["overview"] as JObject));
+                ReadOverview(manifest["overview"] as JObject),
+                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null);
+        }
+
+        internal static StarterSite ReadStarterSite(JObject site, int sideMeters)
+        {
+            if (site == null) return null;
+
+            double? east = ReadFiniteNumber(site["eastMeters"]);
+            double? north = ReadFiniteNumber(site["northMeters"]);
+            double? height = ReadFiniteNumber(site["elevationMeters"]);
+            double? width = ReadFiniteNumber(site["footprintMeters"]);
+            if (!east.HasValue || !north.HasValue || !height.HasValue || !width.HasValue ||
+                width.Value <= 0 || Math.Abs(height.Value) > 20000 ||
+                Math.Abs(east.Value) + width.Value / 2 > sideMeters / 2.0 ||
+                Math.Abs(north.Value) + width.Value / 2 > sideMeters / 2.0) return null;
+
+            return new StarterSite(new Vector3((float)east.Value, (float)height.Value, (float)north.Value),
+                (float)width.Value);
         }
 
         internal static TerrainOverview ReadOverview(JObject overview)
