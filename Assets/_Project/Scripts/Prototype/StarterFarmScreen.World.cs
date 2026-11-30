@@ -64,12 +64,13 @@ namespace FarmLand.Empire.Prototype
             terrainPreview = new Label { enableRichText = false };
             terrainPreview.style.whiteSpace = WhiteSpace.Normal;
             worldPanel.Add(terrainPreview);
-            latitude.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
-            longitude.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
-            customWidth.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
+            BuildTerrainRelief();
+            latitude.RegisterValueChangedCallback(_ => ClearTerrainPreview());
+            longitude.RegisterValueChangedCallback(_ => ClearTerrainPreview());
+            customWidth.RegisterValueChangedCallback(_ => ClearTerrainPreview());
             area.RegisterValueChangedCallback(change =>
             {
-                terrainPreview.text = string.Empty;
+                ClearTerrainPreview();
                 customWidth.style.display = change.newValue == "Custom" ? DisplayStyle.Flex : DisplayStyle.None;
             });
             worldPanel.Add(new Label("This fictional world grants no property rights.")
@@ -208,6 +209,8 @@ namespace FarmLand.Empire.Prototype
             if (sideMeters.HasValue) payload["sideMeters"] = sideMeters.Value;
             busy = true;
             Render();
+            ClearTerrainPreview();
+            int previewVersion = reliefRequestVersion;
             terrainPreview.text = "Checking dataset coverage…";
             try
             {
@@ -215,6 +218,7 @@ namespace FarmLand.Empire.Prototype
                 byte[] response = null;
                 yield return WorldRequest("/v1/world/preview", payload.ToString(Formatting.None),
                     (code, body) => { status = code; response = body; });
+                if (previewVersion != reliefRequestVersion) yield break;
                 terrainPreview.text = status switch
                 {
                     422 => "Elevation data does not cover this area. Try another location or a smaller area.",
@@ -226,6 +230,7 @@ namespace FarmLand.Empire.Prototype
                 try
                 {
                     JObject result = JObject.Parse(Encoding.UTF8.GetString(response));
+                    SetTerrainRelief(result["previewGrid"] as JObject);
                     var overview = TerrainPackage.ReadOverview(result["overview"] as JObject);
                     if (overview != null)
                     {
@@ -502,7 +507,7 @@ namespace FarmLand.Empire.Prototype
             ClearTerrainNavigation();
             if (clearDetails && savedWorldLocation != null) savedWorldLocation.text = string.Empty;
             if (clearDetails && terrainSources != null) terrainSources.text = string.Empty;
-            if (clearDetails && terrainPreview != null) terrainPreview.text = string.Empty;
+            if (clearDetails && terrainPreview != null) ClearTerrainPreview();
             if (clearDetails && terrainOverview != null) terrainOverview.text = string.Empty;
             if (terrainView != null)
             {

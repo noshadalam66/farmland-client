@@ -413,3 +413,8 @@ new request on the same account. Check that the old attempt does not load.
 
 In a newly generated world, select a tile from the minimap to inspect the
 sampled elevation range, steep land, and water coverage for that tile.
+
+Before requesting a world, use **Preview terrain** to inspect a rotatable
+relief of the selected boundary. Water appears in blue where a mask is
+available. The relief uses a coarse sample and scales elevation for
+visibility. Changing the coordinates or size clears the previous view.
