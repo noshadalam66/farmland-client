@@ -16,7 +16,7 @@ namespace FarmLand.Empire.World
         private readonly Dictionary<string, string> checksums;
         private readonly Dictionary<(int, int), TerrainOverview> tileOverviews;
 
-        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site, Dictionary<string, string> checksums, string geographySummary, Dictionary<(int, int), TerrainOverview> tileOverviews)
+        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site, Dictionary<string, string> checksums, string geographySummary, Dictionary<(int, int), TerrainOverview> tileOverviews, string landCoverSummary)
         {
             this.chunksPerAxis = chunksPerAxis;
             SideMeters = sideMeters;
@@ -27,6 +27,7 @@ namespace FarmLand.Empire.World
             FarmSite = site;
             this.checksums = checksums;
             GeographySummary = geographySummary;
+            LandCoverSummary = landCoverSummary;
             this.tileOverviews = tileOverviews;
         }
 
@@ -37,6 +38,7 @@ namespace FarmLand.Empire.World
         public string ElevationSource { get; }
         public string WaterSource { get; }
         public string GeographySummary { get; }
+        public string LandCoverSummary { get; }
         public TerrainOverview Overview { get; }
         public StarterSite FarmSite { get; }
 
@@ -114,11 +116,30 @@ namespace FarmLand.Empire.World
             return new TerrainPackage(axis, sideMeters, hasWaterMask,
                 manifest.Value<string>("sourceId"), (water as JObject)?.Value<string>("sourceId"),
                 ReadOverview(manifest["overview"] as JObject),
-                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null, checksums, FormatGeography(manifest["geography"] as JObject), tileOverviews);
+                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null, checksums, FormatGeography(manifest["geography"] as JObject), tileOverviews, FormatLandCover(manifest["landCover"] as JObject));
         }
 
         public TerrainOverview GetTileOverview(int x, int y) =>
             tileOverviews.TryGetValue((x, y), out var overview) ? overview : null;
+
+        internal static string FormatLandCover(JObject landCover)
+        {
+            if (landCover?["classes"] is not JArray classes) return string.Empty;
+
+            var parts = new List<string>();
+            foreach (JToken entry in classes)
+            {
+                if (entry is not JObject category || category["label"]?.Type != JTokenType.String) continue;
+                double? percent = ReadPercent(category["percent"]);
+                if (percent.HasValue) parts.Add($"{category.Value<string>("label")} {percent.Value:0.#}%");
+                if (parts.Count == 3) break;
+            }
+
+            double? coverage = ReadPercent(landCover["coveragePercent"]);
+            if (!coverage.HasValue) return string.Empty;
+            string summary = $"Land-cover samples classified: {coverage.Value:0.#}%";
+            return parts.Count == 0 ? summary : summary + "\n" + string.Join(" · ", parts);
+        }
 
         internal static string FormatGeography(JObject geography)
         {
@@ -126,12 +147,18 @@ namespace FarmLand.Empire.World
             var lines = new List<string>();
             if (geography["label"] is JValue label && label.Type == JTokenType.String)
                 lines.Add(label.Value<string>());
-            foreach (string layer in new[] { "elevation", "water", "roads" })
+            foreach (string layer in new[] { "elevation", "water", "roads", "landCover" })
             {
                 if (geography[layer] is not JObject details ||
                     details["attribution"] is not JValue attribution || attribution.Type != JTokenType.String ||
                     details["license"] is not JValue license || license.Type != JTokenType.String) continue;
-                string layerName = layer == "water" ? "Water" : layer == "roads" ? "Roads" : "Elevation";
+                string layerName = layer switch
+                {
+                    "water" => "Water",
+                    "roads" => "Roads",
+                    "landCover" => "Land cover",
+                    _ => "Elevation",
+                };
                 string source = $"{layerName}: {attribution.Value<string>()} · {license.Value<string>()}";
                 double? resolution = ReadFiniteNumber(details["resolutionMeters"]);
                 if (resolution > 0) source += $" · {resolution.Value:0.##} m nominal";

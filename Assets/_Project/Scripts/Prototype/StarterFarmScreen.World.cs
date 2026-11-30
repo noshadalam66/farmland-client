@@ -242,6 +242,8 @@ namespace FarmLand.Empire.Prototype
                         terrainPreview.text = $"Terrain preview · {WorldAreaLabel(areaKm2, sideMeters)}\n{FormatTerrainOverview(overview)}\n{site}\nElevation data: {source}";
                         string geography = TerrainPackage.FormatGeography(result["geography"] as JObject);
                         if (!string.IsNullOrEmpty(geography)) terrainPreview.text += "\n" + geography;
+                        string landCover = TerrainPackage.FormatLandCover(result["landCover"] as JObject);
+                        if (!string.IsNullOrEmpty(landCover)) terrainPreview.text += "\n" + landCover;
                     }
                 }
                 catch (Exception error) when (error is JsonException || error is InvalidCastException ||
@@ -389,6 +391,8 @@ namespace FarmLand.Empire.Prototype
             }
             if (package == null) yield break;
             terrainOverview.text = FormatTerrainOverview(package.Overview);
+            if (!string.IsNullOrEmpty(package.LandCoverSummary))
+                terrainOverview.text += "\n" + package.LandCoverSummary;
 
             var view = new GameObject("Pilot Terrain");
             terrainView = view;

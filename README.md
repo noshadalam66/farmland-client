@@ -428,3 +428,7 @@ construction mechanics. Older worlds without a parcel grid remain playable.
 New worlds show distance to the nearest water sample inside the playable
 area. When a road layer is configured, the parcel list also shows distance
 from the parcel center to the nearest mapped road within 1 km.
+
+When a land-cover dataset is configured, verify that the preview and saved
+world show matching classified sample coverage and the leading terrain
+classes. A saved world generated with an earlier catalog continues to load.
