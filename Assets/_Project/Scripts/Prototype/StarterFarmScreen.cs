@@ -331,6 +331,8 @@ namespace FarmLand.Empire.Prototype
             nextResidentRefresh = 0;
             selectionKey = null;
             failedWorldRequestId = null;
+            SetCancellableWorld(null);
+            ResetWorldParcels();
             farm = null;
             if (plotSelector != null) plotSelector.index = 0;
             pending = null;
@@ -726,6 +728,7 @@ namespace FarmLand.Empire.Prototype
                 "insufficient_crop" => "There is no stock left to sell.",
                 "insufficient_coins" => "Earn more coins by selling crops.",
                 "parcel_already_owned" => "That parcel is already owned.",
+                "world_parcel_unavailable" => "This parcel is unavailable. Check the terrain and own the farm expansion first.",
                 "parcel_not_owned" => "Buy the parcel before planting there.",
                 "livestock_capacity" => "The livestock pen is full.",
                 "animal_not_mature" => "Wait for the animal to mature before feeding it for production.",

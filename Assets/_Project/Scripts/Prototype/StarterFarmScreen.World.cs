@@ -34,6 +34,8 @@ namespace FarmLand.Empire.Prototype
         private string selectionKey;
         private Guid selectionId;
         private string failedWorldRequestId;
+        private string cancellableWorldRequestId;
+        private Button cancelTerrain;
         private const double WorldPollSeconds = 5;
         private const double WorldRetrySeconds = 15;
         private double? nextWorldCheck;
@@ -62,12 +64,13 @@ namespace FarmLand.Empire.Prototype
             terrainPreview = new Label { enableRichText = false };
             terrainPreview.style.whiteSpace = WhiteSpace.Normal;
             worldPanel.Add(terrainPreview);
-            latitude.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
-            longitude.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
-            customWidth.RegisterValueChangedCallback(_ => terrainPreview.text = string.Empty);
+            BuildTerrainRelief();
+            latitude.RegisterValueChangedCallback(_ => ClearTerrainPreview());
+            longitude.RegisterValueChangedCallback(_ => ClearTerrainPreview());
+            customWidth.RegisterValueChangedCallback(_ => ClearTerrainPreview());
             area.RegisterValueChangedCallback(change =>
             {
-                terrainPreview.text = string.Empty;
+                ClearTerrainPreview();
                 customWidth.style.display = change.newValue == "Custom" ? DisplayStyle.Flex : DisplayStyle.None;
             });
             worldPanel.Add(new Label("This fictional world grants no property rights.")
@@ -78,6 +81,9 @@ namespace FarmLand.Empire.Prototype
             worldPanel.Add(fictionalWorldAcknowledgment);
             requestTerrain = new Button(SubmitWorld) { text = "Request terrain" };
             worldPanel.Add(requestTerrain);
+            cancelTerrain = new Button(CancelTerrain) { text = "Cancel terrain request" };
+            cancelTerrain.style.display = DisplayStyle.None;
+            worldPanel.Add(cancelTerrain);
             worldPanel.Add(new Button(() => StartCoroutine(RunWorld(null))) { text = "Check world" });
             worldStatus = new Label();
             worldStatus.style.whiteSpace = WhiteSpace.Normal;
@@ -92,6 +98,7 @@ namespace FarmLand.Empire.Prototype
             terrainOverview.style.whiteSpace = WhiteSpace.Normal;
             worldPanel.Add(terrainOverview);
             BuildTerrainMinimap();
+            BuildWorldParcelPanel();
         }
 
         private void SelectSanFrancisco()
@@ -203,6 +210,8 @@ namespace FarmLand.Empire.Prototype
             if (sideMeters.HasValue) payload["sideMeters"] = sideMeters.Value;
             busy = true;
             Render();
+            ClearTerrainPreview();
+            int previewVersion = reliefRequestVersion;
             terrainPreview.text = "Checking dataset coverage…";
             try
             {
@@ -210,6 +219,7 @@ namespace FarmLand.Empire.Prototype
                 byte[] response = null;
                 yield return WorldRequest("/v1/world/preview", payload.ToString(Formatting.None),
                     (code, body) => { status = code; response = body; });
+                if (previewVersion != reliefRequestVersion) yield break;
                 terrainPreview.text = status switch
                 {
                     422 => "Elevation data does not cover this area. Try another location or a smaller area.",
@@ -221,6 +231,7 @@ namespace FarmLand.Empire.Prototype
                 try
                 {
                     JObject result = JObject.Parse(Encoding.UTF8.GetString(response));
+                    SetTerrainRelief(result["previewGrid"] as JObject);
                     var overview = TerrainPackage.ReadOverview(result["overview"] as JObject);
                     if (overview != null)
                     {
@@ -229,6 +240,8 @@ namespace FarmLand.Empire.Prototype
                         string site = TerrainPackage.ReadStarterSite(result["starterSite"] as JObject, width) != null
                             ? "Starter farm site found." : "No verified starter farm site found.";
                         terrainPreview.text = $"Terrain preview · {WorldAreaLabel(areaKm2, sideMeters)}\n{FormatTerrainOverview(overview)}\n{site}\nElevation data: {source}";
+                        string geography = TerrainPackage.FormatGeography(result["geography"] as JObject);
+                        if (!string.IsNullOrEmpty(geography)) terrainPreview.text += "\n" + geography;
                     }
                 }
                 catch (Exception error) when (error is JsonException || error is InvalidCastException ||
@@ -241,24 +254,41 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
-        private IEnumerator RunWorld(string payload, bool automatic = false)
+        private void SetCancellableWorld(string requestId)
+        {
+            cancellableWorldRequestId = requestId;
+            if (cancelTerrain != null)
+                cancelTerrain.style.display = requestId == null ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private void CancelTerrain()
+        {
+            if (busy || cancellableWorldRequestId == null) return;
+            var body = new JObject { ["requestId"] = cancellableWorldRequestId };
+            StartCoroutine(RunWorld(body.ToString(Formatting.None), cancellation: true));
+        }
+
+        private IEnumerator RunWorld(string payload, bool automatic = false, bool cancellation = false)
         {
             if (busy || session?.SignedIn != true) yield break;
             busy = true;
             bool tracking = nextWorldCheck.HasValue;
             nextWorldCheck = null;
             if (!automatic)
-                worldStatus.text = payload == null ? "Checking world…" : "Requesting terrain…";
+                worldStatus.text = cancellation ? "Cancelling terrain request…" :
+                    payload == null ? "Checking world…" : "Requesting terrain…";
             Render();
             try
             {
                 byte[] response = null;
                 long code = 0;
-                yield return WorldRequest("/v1/world", payload, (statusCode, bytes) => { code = statusCode; response = bytes; });
+                yield return WorldRequest(cancellation ? "/v1/world/cancel" : "/v1/world", payload, (statusCode, bytes) => { code = statusCode; response = bytes; });
 
                 if (code == 404)
                 {
                     failedWorldRequestId = null;
+                    SetCancellableWorld(null);
+                    worldParcelsPanel.style.display = DisplayStyle.None;
                     savedWorldLocation.text = string.Empty;
                     worldStatus.text = "No world selected. Enter the center of the pilot area.";
                     yield break;
@@ -266,7 +296,7 @@ namespace FarmLand.Empire.Prototype
 
                 if (code != 200 && code != 201 && code != 409)
                 {
-                    if (tracking && payload == null && (code == 0 || code == 429 || code >= 500))
+                    if (tracking && (payload == null || cancellation) && (code == 0 || code == 429 || code >= 500))
                     {
                         nextWorldCheck = Time.realtimeSinceStartupAsDouble + WorldRetrySeconds;
                         worldStatus.text = "Could not check terrain progress. Retrying automatically.";
@@ -287,6 +317,8 @@ namespace FarmLand.Empire.Prototype
                 }
 
                 string worldState = (string)world?["status"];
+                SetCancellableWorld((worldState == "queued" || worldState == "generating") &&
+                    Guid.TryParse((string)world["requestId"], out Guid requestId) ? requestId.ToString() : null);
                 failedWorldRequestId = worldState == "failed" && Guid.TryParse((string)world["requestId"], out Guid failedId)
                     ? failedId.ToString() : null;
 
@@ -298,6 +330,7 @@ namespace FarmLand.Empire.Prototype
                         $"Saved area · {areaLabel} · {savedLatitude}, {savedLongitude}");
                 }
 
+                worldParcelsPanel.style.display = worldState == "ready" ? DisplayStyle.Flex : DisplayStyle.None;
                 switch (worldState)
                 {
                     case "queued":
@@ -313,9 +346,12 @@ namespace FarmLand.Empire.Prototype
                         else worldStatus.text = "Terrain loaded.";
                         break;
                     case "failed":
-                        worldStatus.text = (string)world["failureCode"] == "terrain_outside_coverage"
-                            ? "Elevation data does not cover this area. Choose another location or a smaller area."
-                            : "Terrain generation failed. Request terrain again or choose another location.";
+                        worldStatus.text = (string)world["failureCode"] switch
+                        {
+                            "terrain_outside_coverage" => "Elevation data does not cover this area. Choose another location or a smaller area.",
+                            "terrain_cancelled" => "Terrain request cancelled. Choose an area and request terrain when ready.",
+                            _ => "Terrain generation failed. Request terrain again or choose another location."
+                        };
                         break;
                     default:
                         worldStatus.text = "Could not read the world status. Try again.";
@@ -378,6 +414,7 @@ namespace FarmLand.Empire.Prototype
                     sources.Add($"Elevation: {package.ElevationSource}");
                 if (!string.IsNullOrWhiteSpace(package.WaterSource))
                     sources.Add($"Water: {package.WaterSource}");
+                if (!string.IsNullOrEmpty(package.GeographySummary)) sources.Add(package.GeographySummary);
                 terrainSources.text = string.Join("\n", sources);
             }
             finally
@@ -473,7 +510,7 @@ namespace FarmLand.Empire.Prototype
             ClearTerrainNavigation();
             if (clearDetails && savedWorldLocation != null) savedWorldLocation.text = string.Empty;
             if (clearDetails && terrainSources != null) terrainSources.text = string.Empty;
-            if (clearDetails && terrainPreview != null) terrainPreview.text = string.Empty;
+            if (clearDetails && terrainPreview != null) ClearTerrainPreview();
             if (clearDetails && terrainOverview != null) terrainOverview.text = string.Empty;
             if (terrainView != null)
             {
