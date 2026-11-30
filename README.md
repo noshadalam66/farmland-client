@@ -244,14 +244,16 @@ player flow on Android, iOS, and web.
 2. Sell it and verify that the balance increases at the listed market price
    and the inventory decreases by one. Buy the expansion with the proceeds.
 3. Plant wheat on the starter plot and corn on the expansion. Check that
-   both statuses are visible and each uses its own countdown. In a newly
-   generated scene, check that the crops look distinct, grow above the soil,
+   both statuses are visible and each uses its own countdown. Select the
+   expansion, water and fertilize the corn, and verify the yield estimate
+   increases to two. Toggle **Show farming guide** to hide and restore the
+   starter hints. In a newly generated scene, check that the crops look distinct, grow above the soil,
    and show a harvest marker when ready. Use **Select on farm** to tap or
    click each plot and verify the plot selector and farming controls match
    the chosen plot. The dropdown also works in existing scenes.
 4. Return when both crops are ready. Harvest the starter plot and confirm
-   the expansion still shows corn. Harvest corn and verify both items are
-   available in the market. Sign in on another platform and confirm that
+   the expansion still shows corn and its saved treatments. Harvest corn
+   and verify one wheat and two corn are available in the market. Sign in on another platform and confirm that
    the empty plots, inventory, and wallet match.
 
 ### Phase 4 release acceptance

@@ -261,6 +261,15 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("readyAt", Required = Required.Always)]
         public DateTimeOffset ReadyAt { get; private set; }
+
+        [JsonProperty("watered")]
+        public bool Watered { get; private set; }
+
+        [JsonProperty("fertilized")]
+        public bool Fertilized { get; private set; }
+
+        [JsonProperty("expectedYield")]
+        public int ExpectedYield { get; private set; } = 1;
     }
 
     public sealed class FarmCommand
@@ -307,6 +316,9 @@ namespace FarmLand.Empire.Networking
         }
         public static FarmCommand Harvest(int revision, bool expansion = false) =>
             new FarmCommand("harvest", revision, plotId: expansion ? "expansion" : null);
+
+        public static FarmCommand TendCrop(int revision, bool water, bool expansion) =>
+            new FarmCommand(water ? "water" : "fertilize", revision, plotId: expansion ? "expansion" : null);
 
         public static FarmCommand BuyStarterParcel(int revision) => new FarmCommand("buy_starter_parcel", revision);
 
