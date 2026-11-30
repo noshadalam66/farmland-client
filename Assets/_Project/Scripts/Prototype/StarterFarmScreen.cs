@@ -21,6 +21,12 @@ namespace FarmLand.Empire.Prototype
         [SerializeField] private Collider starterPlotCollider;
         [SerializeField] private Collider expansionPlotCollider;
 
+        private const string LargeTextPreference = "farmland.large_text";
+        private const string AnalyticsPreference = "farmland.optional_analytics";
+        private bool reportedFarmOpened;
+        private const double HudRefreshInterval = 0.25;
+        private double nextHudRender;
+        private TextField supportReference;
         private bool selectingPlot;
         private Button selectPlotOnFarm;
         private Button cancelPlotSelection;
@@ -107,7 +113,12 @@ namespace FarmLand.Empire.Prototype
 
         private void Update()
         {
-            if (session != null) Render();
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (session != null && now >= nextHudRender)
+            {
+                nextHudRender = now + HudRefreshInterval;
+                Render();
+            }
             RefreshDisconnectedFarm();
             RefreshExpiredTownOrders();
             RefreshTownOnArrival();
@@ -158,8 +169,23 @@ namespace FarmLand.Empire.Prototype
             panel.style.color = Color.white;
             root.Add(panel);
             var title = new Label("FarmLand Empire");
-            title.style.fontSize = 24;
             panel.Add(title);
+            var analytics = new Toggle { text = "Share optional usage counts", value = PlayerPrefs.GetInt(AnalyticsPreference, 0) != 0 };
+            analytics.RegisterValueChangedCallback(change =>
+            {
+                PlayerPrefs.SetInt(AnalyticsPreference, change.newValue ? 1 : 0);
+                PlayerPrefs.Save();
+            });
+            panel.Add(analytics);
+            var largeText = new Toggle { text = "Larger text", value = PlayerPrefs.GetInt(LargeTextPreference, 0) != 0 };
+            panel.Add(largeText);
+            ApplyTextSize(panel, title, largeText.value);
+            largeText.RegisterValueChangedCallback(change =>
+            {
+                ApplyTextSize(panel, title, change.newValue);
+                PlayerPrefs.SetInt(LargeTextPreference, change.newValue ? 1 : 0);
+                PlayerPrefs.Save();
+            });
 
             signIn = new VisualElement();
             panel.Add(signIn);
@@ -241,6 +267,23 @@ namespace FarmLand.Empire.Prototype
             snapshotNotice.style.whiteSpace = WhiteSpace.Normal;
             snapshotNotice.style.flexShrink = 0;
             panel.Add(snapshotNotice);
+            supportReference = new TextField("Support reference") { isReadOnly = true };
+            supportReference.style.flexShrink = 0;
+            panel.Add(supportReference);
+            SetSupportReference(null);
+        }
+
+        private static void ApplyTextSize(VisualElement panel, Label title, bool large)
+        {
+            panel.style.fontSize = large ? 18 : 14;
+            title.style.fontSize = large ? 28 : 24;
+        }
+
+        private void SetSupportReference(string reference)
+        {
+            if (supportReference == null) return;
+            supportReference.SetValueWithoutNotify(reference ?? string.Empty);
+            supportReference.style.display = string.IsNullOrEmpty(reference) ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         private void BeginAuthentication(bool createAccount)
@@ -280,6 +323,8 @@ namespace FarmLand.Empire.Prototype
         private void SignOut()
         {
             session?.SignOut();
+            reportedFarmOpened = false;
+            SetSupportReference(null);
             ClearTerrainView();
             if (worldPanel != null) worldPanel.style.display = DisplayStyle.None;
             selectingPlot = false;
@@ -614,6 +659,7 @@ namespace FarmLand.Empire.Prototype
         private void RequireFarmRefresh(FarmResult result)
         {
             reloadRequired = true;
+            SetSupportReference(result?.SupportReference);
             long code = result?.StatusCode ?? 0;
             if (pending == null && (code == 0 || code == 408 || code == 429 || (code >= 500 && code < 600)))
                 nextFarmRefresh = Time.realtimeSinceStartupAsDouble + 15;
@@ -635,9 +681,32 @@ namespace FarmLand.Empire.Prototype
             yield return command == null ? api.Load(token, complete) : api.Submit(command, token, complete);
         }
 
+        private IEnumerator ReportFarmOpened()
+        {
+            string platform = Application.platform switch
+            {
+                RuntimePlatform.WebGLPlayer => "web",
+                RuntimePlatform.Android => "android",
+                RuntimePlatform.IPhonePlayer => "ios",
+                _ => null,
+            };
+            if (platform == null) yield break;
+
+            string token = null;
+            yield return session.GetToken(false, value => token = value);
+            if (token != null && session.SignedIn && PlayerPrefs.GetInt(AnalyticsPreference, 0) != 0)
+                yield return api.ReportFarmOpened(token, platform);
+        }
+
         private void ApplyState(FarmState state)
         {
             farm = state;
+            if (!reportedFarmOpened && PlayerPrefs.GetInt(AnalyticsPreference, 0) != 0)
+            {
+                reportedFarmOpened = true;
+                StartCoroutine(ReportFarmOpened());
+            }
+            SetSupportReference(null);
             receivedAt = Time.realtimeSinceStartupAsDouble;
             nextTownOrderRefresh = 0;
             nextFarmRefresh = null;

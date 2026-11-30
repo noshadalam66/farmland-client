@@ -418,6 +418,7 @@ namespace FarmLand.Empire.Networking
         public long StatusCode { get; }
         public FarmState State { get; }
         public string Code { get; }
+        public string SupportReference { get; internal set; }
         public bool Succeeded => StatusCode == 200 && State != null;
     }
 
@@ -451,6 +452,13 @@ namespace FarmLand.Empire.Networking
 
             return Send(UnityWebRequest.kHttpVerbPOST, "/v1/farm/commands", idToken,
                 JsonConvert.SerializeObject(command), complete);
+        }
+
+        public IEnumerator ReportFarmOpened(string token, string platform)
+        {
+            var data = new JObject { ["event"] = "farm_opened", ["platform"] = platform };
+            return SendRequest(UnityWebRequest.kHttpVerbPOST, "/v1/analytics", token,
+                data.ToString(Formatting.None), _ => { });
         }
 
         public IEnumerator LoadProfile(string token, Action<long, FarmPlayerProfile> complete) =>
@@ -504,7 +512,13 @@ namespace FarmLand.Empire.Networking
         private IEnumerator Send(string method, string path, string idToken, string body, Action<FarmResult> complete)
         {
             if (complete == null) throw new ArgumentNullException(nameof(complete));
-            return SendRequest(method, path, idToken, body, request => complete(ReadResult(request)));
+            return SendRequest(method, path, idToken, body, request =>
+            {
+                FarmResult result = ReadResult(request);
+                if (Guid.TryParseExact(request.GetResponseHeader("X-Request-Id"), "D", out Guid reference))
+                    result.SupportReference = reference.ToString("D");
+                complete(result);
+            });
         }
 
         private IEnumerator SendRequest(string method, string path, string idToken, string body,
