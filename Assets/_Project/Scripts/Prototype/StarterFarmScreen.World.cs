@@ -38,6 +38,8 @@ namespace FarmLand.Empire.Prototype
         private const double WorldRetrySeconds = 15;
         private double? nextWorldCheck;
 
+        private Toggle fictionalWorldAcknowledgment;
+
         private void BuildWorldControls()
         {
             if (fixedFarm == null || terrainMaterial == null) return;
@@ -68,6 +70,12 @@ namespace FarmLand.Empire.Prototype
                 terrainPreview.text = string.Empty;
                 customWidth.style.display = change.newValue == "Custom" ? DisplayStyle.Flex : DisplayStyle.None;
             });
+            worldPanel.Add(new Label("This fictional world grants no property rights.")
+            {
+                style = { whiteSpace = WhiteSpace.Normal }
+            });
+            fictionalWorldAcknowledgment = new Toggle { text = "I understand" };
+            worldPanel.Add(fictionalWorldAcknowledgment);
             requestTerrain = new Button(SubmitWorld) { text = "Request terrain" };
             worldPanel.Add(requestTerrain);
             worldPanel.Add(new Button(() => StartCoroutine(RunWorld(null))) { text = "Check world" });
@@ -126,6 +134,11 @@ namespace FarmLand.Empire.Prototype
                 return;
             }
             if (!TryReadWorldArea(out double lat, out double lon, out int areaKm2, out int? sideMeters)) return;
+            if (!fictionalWorldAcknowledgment.value)
+            {
+                worldStatus.text = "Acknowledge the fictional world notice before requesting terrain.";
+                return;
+            }
             string key = FormattableString.Invariant($"{lat:R}/{lon:R}/{areaKm2}/{sideMeters}/{failedWorldRequestId}");
             if (selectionKey != key)
             {

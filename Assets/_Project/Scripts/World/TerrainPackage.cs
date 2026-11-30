@@ -2,6 +2,8 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -11,8 +13,9 @@ namespace FarmLand.Empire.World
     {
         private const int Samples = 33;
         private readonly int chunksPerAxis;
+        private readonly Dictionary<string, string> checksums;
 
-        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site)
+        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site, Dictionary<string, string> checksums)
         {
             this.chunksPerAxis = chunksPerAxis;
             SideMeters = sideMeters;
@@ -21,6 +24,7 @@ namespace FarmLand.Empire.World
             WaterSource = waterSource;
             Overview = overview;
             FarmSite = site;
+            this.checksums = checksums;
         }
 
         public int ChunksPerAxis => chunksPerAxis;
@@ -84,6 +88,7 @@ namespace FarmLand.Empire.World
                 throw new InvalidDataException("Unsupported terrain water mask.");
 
             var seen = new HashSet<(int, int)>();
+            var checksums = new Dictionary<string, string>();
             foreach (JToken entry in chunks)
             {
                 if (entry is not JObject chunk)
@@ -95,11 +100,32 @@ namespace FarmLand.Empire.World
                     chunk.Value<string>("file") != ChunkFilename(x, y) ||
                     (hasWaterMask && chunk.Value<string>("waterFile") != WaterFilename(x, y)))
                     throw new InvalidDataException("Invalid terrain chunk coordinates or filename.");
+                ReadChecksum(checksums, ChunkFilename(x, y), chunk["sha256"]);
+                if (hasWaterMask)
+                    ReadChecksum(checksums, WaterFilename(x, y), chunk["waterSha256"]);
             }
             return new TerrainPackage(axis, sideMeters, hasWaterMask,
                 manifest.Value<string>("sourceId"), (water as JObject)?.Value<string>("sourceId"),
                 ReadOverview(manifest["overview"] as JObject),
-                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null);
+                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null, checksums);
+        }
+
+        private static void ReadChecksum(Dictionary<string, string> checksums, string filename, JToken token)
+        {
+            if (token == null) return;
+            if (token.Type != JTokenType.String || !Regex.IsMatch(token.Value<string>(), @"\A[0-9a-f]{64}\z"))
+                throw new InvalidDataException("Invalid terrain checksum.");
+            checksums.Add(filename, token.Value<string>());
+        }
+
+        private void VerifyChecksum(string filename, byte[] contents)
+        {
+            if (!checksums.TryGetValue(filename, out string expected)) return;
+
+            using var sha256 = SHA256.Create();
+            string actual = BitConverter.ToString(sha256.ComputeHash(contents)).Replace("-", "");
+            if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Terrain asset checksum does not match the manifest.");
         }
 
         internal static StarterSite ReadStarterSite(JObject site, int sideMeters)
@@ -157,6 +183,9 @@ namespace FarmLand.Empire.World
 
             if (water != null && (!HasWaterMask || water.Length != Samples * Samples))
                 throw new InvalidDataException("The terrain water mask has an invalid byte count.");
+
+            VerifyChecksum(ChunkFilename(x, y), contents);
+            if (water != null) VerifyChecksum(WaterFilename(x, y), water);
 
             var vertices = new Vector3[Samples * Samples];
             var uv = new Vector2[vertices.Length];
