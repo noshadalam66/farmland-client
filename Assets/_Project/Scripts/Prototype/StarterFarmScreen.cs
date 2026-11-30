@@ -48,12 +48,16 @@ namespace FarmLand.Empire.Prototype
         private DropdownField cropSelector;
         private Label cropDetails;
         private ProgressBar cropProgress;
+        private Label cropCare;
+        private Button waterCrop;
+        private Button fertilizeCrop;
         private Label otherPlot;
         private DropdownField plotSelector;
         private Button purchaseParcel;
         private VisualElement marketPanel;
         private Label wallet;
         private Label farmHint;
+        private Toggle showFarmGuide;
         private readonly Dictionary<string, Button> saleButtons = new Dictionary<string, Button>();
         private Button action;
         private Button refresh;
@@ -194,6 +198,12 @@ namespace FarmLand.Empire.Prototype
             cropProgress = new ProgressBar { lowValue = 0, highValue = 100, title = "Growth 0%" };
             cropProgress.style.display = DisplayStyle.None;
             controls.Add(cropProgress);
+            cropCare = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            controls.Add(cropCare);
+            waterCrop = new Button(() => TendCrop(true)) { text = "Water crop" };
+            fertilizeCrop = new Button(() => TendCrop(false)) { text = "Fertilize crop" };
+            controls.Add(waterCrop);
+            controls.Add(fertilizeCrop);
             action = new Button(SubmitAction);
             controls.Add(action);
             marketPanel = new VisualElement();
@@ -215,6 +225,8 @@ namespace FarmLand.Empire.Prototype
             farmHint = new Label();
             farmHint.style.whiteSpace = WhiteSpace.Normal;
             controls.Add(farmHint);
+            showFarmGuide = new Toggle { text = "Show farming guide", value = true };
+            controls.Add(showFarmGuide);
             BuildLivestockPanel();
             BuildMillPanel();
             BuildBakeryPanel();
@@ -322,7 +334,7 @@ namespace FarmLand.Empire.Prototype
             if (expansionGeometry != null) expansionGeometry.SetActive(signedIn && expansionOwned);
             RenderCropVisual(expansionCropMarker, expansionCropVisual, signedIn && expansionOwned ? farm.Expansion.Plot : null);
 
-            farmHint.text = FarmHint(remaining);
+            farmHint.text = showFarmGuide.value ? FarmHint(RemainingSeconds(farm?.Plot)) : string.Empty;
             farmHint.style.display = string.IsNullOrEmpty(farmHint.text) ? DisplayStyle.None : DisplayStyle.Flex;
             plotSelector.style.display = expansionOwned ? DisplayStyle.Flex : DisplayStyle.None;
             plotSelector.SetEnabled(!busy && pending == null);
@@ -359,6 +371,7 @@ namespace FarmLand.Empire.Prototype
                     cropProgress.title = $"Growth {percent}%";
                 }
             }
+            RenderCropCare(selected, remaining);
             inventory.text = farm == null ? string.Empty : canChooseCrop
                 ? $"Wheat: {farm.Inventory.Wheat} · Corn: {farm.Inventory.Corn} · Rice: {farm.Inventory.Rice}"
                 : $"Wheat: {farm.Inventory.Wheat}";
@@ -441,8 +454,8 @@ namespace FarmLand.Empire.Prototype
             }
 
             int price = farm.Market?.SellPrices?.Count(crop) ?? 0;
-            string growTime = $"Grows in {Math.Ceiling(milliseconds / 1000.0)}s";
-            cropDetails.text = price > 0 ? $"{growTime} · Sells for {price} coins" : growTime;
+            string forecast = $"Grows in {Math.Ceiling(milliseconds / 1000.0)}s · Yields 1–2 units";
+            cropDetails.text = price > 0 ? $"{forecast} · {price} coins per unit" : forecast;
             cropDetails.style.display = DisplayStyle.Flex;
         }
 
@@ -467,7 +480,7 @@ namespace FarmLand.Empire.Prototype
             int coinsNeeded = farm.Expansion.Price - (farm.Wallet?.Coins ?? 0);
             if (farm.Inventory.Wheat > 0 || farm.Inventory.Count("corn") > 0 || farm.Inventory.Count("rice") > 0)
                 return $"Sell crops in the market. You need {coinsNeeded} more coins for the expansion.";
-            if (farm.Plot == null) return "Choose a crop and plant it in the starter plot.";
+            if (farm.Plot == null) return "Plant a crop. Rice pays enough to buy the expansion after one harvest.";
             return "Your crop keeps growing while you're away.";
         }
 
@@ -486,6 +499,34 @@ namespace FarmLand.Empire.Prototype
                 farm.Inventory.Count(crop) < 1 || farm.Market.SellPrices.Count(crop) < 1) return;
 
             pending = FarmCommand.Sell(farm.Revision, crop);
+            StartCoroutine(Run(pending));
+        }
+
+        private void RenderCropCare(FarmPlot selected, double remaining)
+        {
+            cropCare.style.display = selected != null ? DisplayStyle.Flex : DisplayStyle.None;
+            bool growing = selected != null && remaining > 0;
+            waterCrop.style.display = growing && !selected.Watered ? DisplayStyle.Flex : DisplayStyle.None;
+            fertilizeCrop.style.display = growing && !selected.Fertilized ? DisplayStyle.Flex : DisplayStyle.None;
+            bool canTend = !busy && !reloadRequired && pending == null;
+            waterCrop.SetEnabled(canTend);
+            fertilizeCrop.SetEnabled(canTend);
+            if (selected != null)
+            {
+                string water = selected.Watered ? "watered" : "unwatered";
+                string soil = selected.Fertilized ? "fertilized" : "unfertilized";
+                string details = $"Crop care: {water} · Soil: {soil} · Expected yield: {selected.ExpectedYield}";
+                if (cropCare.text != details) cropCare.text = details;
+            }
+        }
+
+        private void TendCrop(bool water)
+        {
+            FarmPlot selected = SelectedPlot;
+            if (busy || reloadRequired || pending != null || selected == null || RemainingSeconds(selected) <= 0 ||
+                (water ? selected.Watered : selected.Fertilized)) return;
+
+            pending = FarmCommand.TendCrop(farm.Revision, water, ExpansionSelected);
             StartCoroutine(Run(pending));
         }
 
@@ -608,6 +649,8 @@ namespace FarmLand.Empire.Prototype
             return code switch
             {
                 "stale_revision" => "The farm changed on another device. The latest state is shown.",
+                "crop_already_tended" => "This crop already received that treatment.",
+                "crop_already_mature" => "This crop is ready. Harvest it to continue.",
                 "crop_not_ready" => "The crop is still growing.",
                 "plot_occupied" => "This plot already has a crop.",
                 "plot_empty" => "There is no crop to harvest.",
