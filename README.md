@@ -209,7 +209,10 @@ Android → web → iOS → Android handoff above.
 
 Download the staging terrain package using the API repository's
 `test/phase-two-acceptance.mjs` and set `FARMLAND_TERRAIN_PACKAGE` to its
-directory. Run the Unity mesh check before testing the release clients.
+directory. Use a newly generated 9 km² world to check tile digests.
+For Lake Natoma, select latitude `38.644`, longitude `-121.18` and set
+`FARMLAND_TERRAIN_PILOT=lake-natoma` when downloading the package. Run the
+Unity mesh check for each pilot before testing the release clients.
 
 ```sh
 "$UNITY_EDITOR" -batchmode -nographics -quit -projectPath "$PWD" \

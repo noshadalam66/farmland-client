@@ -11,7 +11,7 @@ namespace FarmLand.Empire.Editor
         {
             string directory = Environment.GetEnvironmentVariable("FARMLAND_TERRAIN_PACKAGE");
             if (string.IsNullOrWhiteSpace(directory))
-                throw new InvalidOperationException("Set FARMLAND_TERRAIN_PACKAGE to the exported 9 km² San Francisco package.");
+                throw new InvalidOperationException("Set FARMLAND_TERRAIN_PACKAGE to an exported 9 km² pilot package.");
 
             var package = TerrainPackage.Parse(File.ReadAllText(Path.Combine(directory, "manifest.json")));
             if (package.ChunksPerAxis != 3 || !package.HasWaterMask)
@@ -51,7 +51,24 @@ namespace FarmLand.Empire.Editor
 
             if (!hasLand || !hasWater)
                 throw new InvalidDataException("Expected both land and water geometry.");
+            VerifyCorruptTileRejected(package, directory);
             Debug.Log("Phase 2 terrain mesh acceptance passed.");
+        }
+        private static void VerifyCorruptTileRejected(TerrainPackage package, string directory)
+        {
+            byte[] heights = File.ReadAllBytes(Path.Combine(directory, TerrainPackage.ChunkFilename(0, 0)));
+            byte[] water = File.ReadAllBytes(Path.Combine(directory, TerrainPackage.WaterFilename(0, 0)));
+            heights[0] ^= 1;
+            try
+            {
+                Mesh unexpected = package.CreateChunk(0, 0, heights, water);
+                UnityEngine.Object.DestroyImmediate(unexpected);
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("checksum"))
+            {
+                return;
+            }
+            throw new InvalidDataException("A same-length corrupt tile was accepted. Use a newly generated package with checksums.");
         }
     }
 }
