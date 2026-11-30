@@ -107,7 +107,7 @@ namespace FarmLand.Empire.Prototype
         {
             float width = navigationPackage.TileWidthMeters;
             float halfExtent = navigationPackage.SideMeters / 2f;
-            var overview = navigationPackage.Overview;
+            var overview = navigationPackage.GetTileOverview(tile.x, tile.y) ?? navigationPackage.Overview;
             float minHeight = (float)(overview?.MinElevation ?? 0) - 1;
             float maxHeight = (float)(overview?.MaxElevation ?? 0) + 1;
             var center = new Vector3((tile.x + 0.5f) * width - halfExtent,
@@ -218,6 +218,11 @@ namespace FarmLand.Empire.Prototype
 
             string current = focusFarm ? "Starter farm" : focus.HasValue ? $"Tile {focus.Value.y + 1}, {focus.Value.x + 1}" : "World overview";
             terrainNavigationStatus.text = $"{current} · {wanted.Count}/{axis * axis} tiles rendered";
+            if (focus.HasValue)
+            {
+                var overview = navigationPackage.GetTileOverview(focus.Value.x, focus.Value.y);
+                if (overview != null) terrainNavigationStatus.text += "\n" + FormatTerrainOverview(overview);
+            }
             PlaceFarmOnTerrain();
             worldStatus.text = "Terrain loaded.";
             terrainWindowReady = true;

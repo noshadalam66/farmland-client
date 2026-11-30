@@ -404,3 +404,12 @@ three independently authenticated sessions and the downloaded terrain
 bytes. Record the client revision, platform and OS versions, and the
 staging deployment tested. Keep device credentials and ID tokens out
 of the acceptance record.
+
+### Phase 9 world creation and terrain inspection
+
+Cancel a queued or generating terrain request from the world panel.
+Confirm the request shows as cancelled, then choose an area and submit a
+new request on the same account. Check that the old attempt does not load.
+
+In a newly generated world, select a tile from the minimap to inspect the
+sampled elevation range, steep land, and water coverage for that tile.

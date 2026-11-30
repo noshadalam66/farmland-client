@@ -331,6 +331,7 @@ namespace FarmLand.Empire.Prototype
             nextResidentRefresh = 0;
             selectionKey = null;
             failedWorldRequestId = null;
+            SetCancellableWorld(null);
             farm = null;
             if (plotSelector != null) plotSelector.index = 0;
             pending = null;

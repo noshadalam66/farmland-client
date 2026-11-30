@@ -14,8 +14,9 @@ namespace FarmLand.Empire.World
         private const int Samples = 33;
         private readonly int chunksPerAxis;
         private readonly Dictionary<string, string> checksums;
+        private readonly Dictionary<(int, int), TerrainOverview> tileOverviews;
 
-        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site, Dictionary<string, string> checksums, string geographySummary)
+        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site, Dictionary<string, string> checksums, string geographySummary, Dictionary<(int, int), TerrainOverview> tileOverviews)
         {
             this.chunksPerAxis = chunksPerAxis;
             SideMeters = sideMeters;
@@ -26,6 +27,7 @@ namespace FarmLand.Empire.World
             FarmSite = site;
             this.checksums = checksums;
             GeographySummary = geographySummary;
+            this.tileOverviews = tileOverviews;
         }
 
         public int ChunksPerAxis => chunksPerAxis;
@@ -91,6 +93,7 @@ namespace FarmLand.Empire.World
 
             var seen = new HashSet<(int, int)>();
             var checksums = new Dictionary<string, string>();
+            var tileOverviews = new Dictionary<(int, int), TerrainOverview>();
             foreach (JToken entry in chunks)
             {
                 if (entry is not JObject chunk)
@@ -102,6 +105,8 @@ namespace FarmLand.Empire.World
                     chunk.Value<string>("file") != ChunkFilename(x, y) ||
                     (hasWaterMask && chunk.Value<string>("waterFile") != WaterFilename(x, y)))
                     throw new InvalidDataException("Invalid terrain chunk coordinates or filename.");
+                TerrainOverview tileOverview = ReadOverview(chunk["overview"] as JObject);
+                if (tileOverview != null) tileOverviews.Add((x, y), tileOverview);
                 ReadChecksum(checksums, ChunkFilename(x, y), chunk["sha256"]);
                 if (hasWaterMask)
                     ReadChecksum(checksums, WaterFilename(x, y), chunk["waterSha256"]);
@@ -109,8 +114,11 @@ namespace FarmLand.Empire.World
             return new TerrainPackage(axis, sideMeters, hasWaterMask,
                 manifest.Value<string>("sourceId"), (water as JObject)?.Value<string>("sourceId"),
                 ReadOverview(manifest["overview"] as JObject),
-                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null, checksums, FormatGeography(manifest["geography"] as JObject));
+                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null, checksums, FormatGeography(manifest["geography"] as JObject), tileOverviews);
         }
+
+        public TerrainOverview GetTileOverview(int x, int y) =>
+            tileOverviews.TryGetValue((x, y), out var overview) ? overview : null;
 
         internal static string FormatGeography(JObject geography)
         {

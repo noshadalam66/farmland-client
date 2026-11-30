@@ -34,6 +34,8 @@ namespace FarmLand.Empire.Prototype
         private string selectionKey;
         private Guid selectionId;
         private string failedWorldRequestId;
+        private string cancellableWorldRequestId;
+        private Button cancelTerrain;
         private const double WorldPollSeconds = 5;
         private const double WorldRetrySeconds = 15;
         private double? nextWorldCheck;
@@ -78,6 +80,9 @@ namespace FarmLand.Empire.Prototype
             worldPanel.Add(fictionalWorldAcknowledgment);
             requestTerrain = new Button(SubmitWorld) { text = "Request terrain" };
             worldPanel.Add(requestTerrain);
+            cancelTerrain = new Button(CancelTerrain) { text = "Cancel terrain request" };
+            cancelTerrain.style.display = DisplayStyle.None;
+            worldPanel.Add(cancelTerrain);
             worldPanel.Add(new Button(() => StartCoroutine(RunWorld(null))) { text = "Check world" });
             worldStatus = new Label();
             worldStatus.style.whiteSpace = WhiteSpace.Normal;
@@ -243,24 +248,40 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
-        private IEnumerator RunWorld(string payload, bool automatic = false)
+        private void SetCancellableWorld(string requestId)
+        {
+            cancellableWorldRequestId = requestId;
+            if (cancelTerrain != null)
+                cancelTerrain.style.display = requestId == null ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private void CancelTerrain()
+        {
+            if (busy || cancellableWorldRequestId == null) return;
+            var body = new JObject { ["requestId"] = cancellableWorldRequestId };
+            StartCoroutine(RunWorld(body.ToString(Formatting.None), cancellation: true));
+        }
+
+        private IEnumerator RunWorld(string payload, bool automatic = false, bool cancellation = false)
         {
             if (busy || session?.SignedIn != true) yield break;
             busy = true;
             bool tracking = nextWorldCheck.HasValue;
             nextWorldCheck = null;
             if (!automatic)
-                worldStatus.text = payload == null ? "Checking world…" : "Requesting terrain…";
+                worldStatus.text = cancellation ? "Cancelling terrain request…" :
+                    payload == null ? "Checking world…" : "Requesting terrain…";
             Render();
             try
             {
                 byte[] response = null;
                 long code = 0;
-                yield return WorldRequest("/v1/world", payload, (statusCode, bytes) => { code = statusCode; response = bytes; });
+                yield return WorldRequest(cancellation ? "/v1/world/cancel" : "/v1/world", payload, (statusCode, bytes) => { code = statusCode; response = bytes; });
 
                 if (code == 404)
                 {
                     failedWorldRequestId = null;
+                    SetCancellableWorld(null);
                     savedWorldLocation.text = string.Empty;
                     worldStatus.text = "No world selected. Enter the center of the pilot area.";
                     yield break;
@@ -268,7 +289,7 @@ namespace FarmLand.Empire.Prototype
 
                 if (code != 200 && code != 201 && code != 409)
                 {
-                    if (tracking && payload == null && (code == 0 || code == 429 || code >= 500))
+                    if (tracking && (payload == null || cancellation) && (code == 0 || code == 429 || code >= 500))
                     {
                         nextWorldCheck = Time.realtimeSinceStartupAsDouble + WorldRetrySeconds;
                         worldStatus.text = "Could not check terrain progress. Retrying automatically.";
@@ -289,6 +310,8 @@ namespace FarmLand.Empire.Prototype
                 }
 
                 string worldState = (string)world?["status"];
+                SetCancellableWorld((worldState == "queued" || worldState == "generating") &&
+                    Guid.TryParse((string)world["requestId"], out Guid requestId) ? requestId.ToString() : null);
                 failedWorldRequestId = worldState == "failed" && Guid.TryParse((string)world["requestId"], out Guid failedId)
                     ? failedId.ToString() : null;
 
@@ -315,9 +338,12 @@ namespace FarmLand.Empire.Prototype
                         else worldStatus.text = "Terrain loaded.";
                         break;
                     case "failed":
-                        worldStatus.text = (string)world["failureCode"] == "terrain_outside_coverage"
-                            ? "Elevation data does not cover this area. Choose another location or a smaller area."
-                            : "Terrain generation failed. Request terrain again or choose another location.";
+                        worldStatus.text = (string)world["failureCode"] switch
+                        {
+                            "terrain_outside_coverage" => "Elevation data does not cover this area. Choose another location or a smaller area.",
+                            "terrain_cancelled" => "Terrain request cancelled. Choose an area and request terrain when ready.",
+                            _ => "Terrain generation failed. Request terrain again or choose another location."
+                        };
                         break;
                     default:
                         worldStatus.text = "Could not read the world status. Try again.";
