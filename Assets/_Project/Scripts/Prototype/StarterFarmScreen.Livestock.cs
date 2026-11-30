@@ -19,8 +19,8 @@ namespace FarmLand.Empire.Prototype
         private DropdownField pedigreeAnimal;
         private VisualElement pedigreeTree;
         private readonly Dictionary<string, Button> animalPurchases = new Dictionary<string, Button>();
-        private readonly List<(FarmAnimal Animal, Label Status, Button Action)> animalRows =
-            new List<(FarmAnimal, Label, Button)>();
+        private readonly List<(FarmAnimal Animal, Label Status, Button Action, Button Water)> animalRows =
+            new List<(FarmAnimal, Label, Button, Button)>();
 
         private void BuildLivestockPanel()
         {
@@ -88,8 +88,12 @@ namespace FarmLand.Empire.Prototype
                 row.Status.text = !canProduce ? string.Empty : !fed
                     ? (maturity > 0 ? $"Matures in {Math.Ceiling(maturity)}s" : "Needs feed")
                     : remaining > 0 ? $"Ready in {Math.Ceiling(remaining)}s" : "Ready to collect";
+                if (fed && row.Animal.Watered) row.Status.text += " · Watered";
+                row.Water.style.display = canProduce && fed && remaining > 0 && !row.Animal.Watered
+                    ? DisplayStyle.Flex : DisplayStyle.None;
+                row.Water.SetEnabled(canAct);
                 row.Action.style.display = canProduce ? DisplayStyle.Flex : DisplayStyle.None;
-                row.Action.text = fed ? "Collect product" : "Feed · 1 wheat";
+                row.Action.text = fed ? $"Collect {(row.Animal.Watered ? 2 : 1)}" : "Feed · 1 wheat";
                 row.Action.SetEnabled(canAct && (fed ? remaining <= 0 : maturity <= 0 && farm.Inventory.Wheat > 0));
             }
         }
@@ -123,9 +127,11 @@ namespace FarmLand.Empire.Prototype
                 animalList.Add(new Label(AnimalLabel(animal)));
                 var state = new Label();
                 var action = new Button(() => CareForAnimal(animal));
+                var water = new Button(() => WaterAnimal(animal)) { text = "Water · +1 product" };
                 animalList.Add(state);
                 animalList.Add(action);
-                animalRows.Add((animal, state, action));
+                animalList.Add(water);
+                animalRows.Add((animal, state, action, water));
             }
         }
 
@@ -138,7 +144,14 @@ namespace FarmLand.Empire.Prototype
             var roster = new Dictionary<Guid, FarmAnimal>();
             foreach (FarmAnimal animal in displayedAnimals) roster.Add(animal.AnimalId, animal);
 
+            if (selected.ProductionTrait > 0)
+                pedigreeTree.Add(new Label($"Inherited trait · {selected.ProductionTrait * 2.5:0.#}% shorter production cycle"));
             AddPedigreeBranch(pedigreeTree, roster, new HashSet<Guid>(), selected.AnimalId, null);
+            foreach (FarmAnimal animal in displayedAnimals)
+            {
+                if (animal.MotherId == selected.AnimalId || animal.FatherId == selected.AnimalId)
+                    pedigreeTree.Add(new Label($"Offspring · {AnimalLabel(animal)}"));
+            }
         }
 
         private static void AddPedigreeBranch(VisualElement container, Dictionary<Guid, FarmAnimal> roster,
@@ -216,6 +229,16 @@ namespace FarmLand.Empire.Prototype
                 return;
 
             pending = FarmCommand.BuyAnimal(farm.Revision, species);
+            StartCoroutine(Run(pending));
+        }
+
+        private void WaterAnimal(FarmAnimal animal)
+        {
+            if (busy || reloadRequired || pending != null || farm?.Livestock == null || animal.Watered ||
+                !animal.ProductReadyAt.HasValue ||
+                (animal.ProductReadyAt.Value - farm.ServerTime).TotalSeconds <= FarmElapsedSeconds) return;
+
+            pending = FarmCommand.WaterAnimal(farm.Revision, animal.AnimalId);
             StartCoroutine(Run(pending));
         }
 

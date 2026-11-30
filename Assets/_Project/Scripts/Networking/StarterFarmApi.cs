@@ -180,6 +180,12 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("productReadyAt")]
         public DateTimeOffset? ProductReadyAt { get; private set; }
 
+        [JsonProperty("watered")]
+        public bool Watered { get; private set; }
+
+        [JsonProperty("productionTrait")]
+        public int ProductionTrait { get; private set; }
+
         [JsonProperty("sex")]
         public string Sex { get; private set; }
 
@@ -380,6 +386,9 @@ namespace FarmLand.Empire.Networking
 
             return new FarmCommand("buy_animal", revision, species: species);
         }
+
+        public static FarmCommand WaterAnimal(int revision, Guid animalId) =>
+            new FarmCommand("water_animal", revision, animalId: animalId);
 
         public static FarmCommand CareForAnimal(int revision, Guid animalId, bool collect) =>
             new FarmCommand(collect ? "collect_animal" : "feed_animal", revision, animalId: animalId);
