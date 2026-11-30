@@ -370,3 +370,22 @@ generated terrain. Plant, harvest, and manage the same saved farm, then
 use the minimap to explore and **Focus farm** to return. Close the world
 view to restore the original scene placement and camera. Older worlds and
 areas without a verified site remain available for terrain inspection.
+
+
+### Phase 7 platform and live-ops acceptance
+
+- On WebGL, Android, and iOS, enable **Larger text**, restart, and verify
+  the setting persists and the scrollable HUD works at the smallest
+  supported viewport. Check keyboard navigation on desktop WebGL.
+- Verify that usage counts are off by default. Opt in and confirm one
+  farm-open event on sign-in. Opt out and confirm future sign-ins send
+  no event. The choice is stored on the device.
+- Force an API error and verify the farm displays a selectable support
+  reference. Find that request in the server logs and verify the field
+  clears on a successful refresh.
+- Profile the 9 km² world, first load, peak memory, and steady-state frame
+  rate on the device matrix. Target at least 30 FPS on supported mid-range
+  phones. Repeat after pausing and restoring the app.
+- Complete the staging account handoff and verify Play internal testing,
+  TestFlight, and the WebGL release artifact with production signing,
+  privacy disclosures, and store metadata before submitting to stores.
