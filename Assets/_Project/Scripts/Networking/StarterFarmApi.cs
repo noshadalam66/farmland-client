@@ -87,6 +87,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("readyAt", Required = Required.AllowNull)]
         public DateTimeOffset? ReadyAt { get; private set; }
 
+        [JsonProperty("queuedReadyAt")]
+        public DateTimeOffset? QueuedReadyAt { get; private set; }
+
         [JsonProperty("price", Required = Required.Always)]
         public int Price { get; private set; }
 
@@ -332,6 +335,7 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand BuyBakery(int revision) => new FarmCommand("buy_bakery", revision);
         public static FarmCommand StartBaking(int revision) => new FarmCommand("start_baking", revision);
+        public static FarmCommand QueueBaking(int revision) => new FarmCommand("queue_baking", revision);
         public static FarmCommand CollectBread(int revision) => new FarmCommand("collect_bread", revision);
         public static FarmCommand UpgradeBakeryStorage(int revision) => new FarmCommand("upgrade_bakery_storage", revision);
         public static FarmCommand SellBread(int revision) => new FarmCommand("sell_bread", revision);
