@@ -212,7 +212,10 @@ namespace FarmLand.Empire.Prototype
                     if (overview != null)
                     {
                         string source = (string)result["sourceId"];
-                        terrainPreview.text = $"Terrain preview · {WorldAreaLabel(areaKm2, sideMeters)}\n{FormatTerrainOverview(overview)}\nElevation data: {source}";
+                        int width = sideMeters ?? 1000 * (int)Math.Sqrt(areaKm2);
+                        string site = TerrainPackage.ReadStarterSite(result["starterSite"] as JObject, width) != null
+                            ? "Starter farm site found." : "No verified starter farm site found.";
+                        terrainPreview.text = $"Terrain preview · {WorldAreaLabel(areaKm2, sideMeters)}\n{FormatTerrainOverview(overview)}\n{site}\nElevation data: {source}";
                     }
                 }
                 catch (Exception error) when (error is JsonException || error is InvalidCastException ||
@@ -352,9 +355,10 @@ namespace FarmLand.Empire.Prototype
             {
                 EnableTerrainNavigation(package);
                 int center = package.ChunksPerAxis / 2;
-                Vector2Int? initialFocus = hasTerrainCamera && package.Overview != null && package.ChunksPerAxis > 1
+                bool focusFarm = hasTerrainCamera && package.FarmSite != null;
+                Vector2Int? initialFocus = !focusFarm && hasTerrainCamera && package.Overview != null && package.ChunksPerAxis > 1
                     ? new Vector2Int(center, center) : (Vector2Int?)null;
-                yield return StreamTerrainWindow(initialFocus, () => completed = true);
+                yield return StreamTerrainWindow(initialFocus, () => completed = true, focusFarm);
                 if (!completed) yield break;
                 var sources = new List<string>();
                 if (!string.IsNullOrWhiteSpace(package.ElevationSource))

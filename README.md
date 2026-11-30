@@ -357,3 +357,9 @@ preview the terrain. Verify the map outline and preview area, then
 generate and reopen the world from the same account on another platform.
 The 1, 4, and 9 km² presets still work. Custom worlds require the
 updated client on each platform.
+
+New worlds with a verified starter site open at the playable farm on the
+generated terrain. Plant, harvest, and manage the same saved farm, then
+use the minimap to explore and **Focus farm** to return. Close the world
+view to restore the original scene placement and camera. Older worlds and
+areas without a verified site remain available for terrain inspection.
