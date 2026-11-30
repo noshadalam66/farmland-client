@@ -15,6 +15,15 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("residents", Required = Required.Always)]
         public int Residents { get; private set; }
 
+        [JsonProperty("cohorts")]
+        public TownCohorts Cohorts { get; private set; }
+
+        [JsonProperty("waitingHousingCapacity")]
+        public int WaitingHousingCapacity { get; private set; }
+
+        [JsonProperty("missingMoveInServices")]
+        public string[] MissingMoveInServices { get; private set; }
+
         [JsonProperty("catalog", Required = Required.Always)]
         public Dictionary<string, TownBuildingOption> Catalog { get; private set; }
 
@@ -29,6 +38,15 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("wellbeing")]
         public int? Wellbeing { get; private set; }
+    }
+
+    public sealed class TownCohorts
+    {
+        [JsonProperty("cottage")]
+        public int Cottage { get; private set; }
+
+        [JsonProperty("rowhouse")]
+        public int Rowhouse { get; private set; }
     }
 
     public sealed class TownServiceCounts

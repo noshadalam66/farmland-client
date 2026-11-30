@@ -294,20 +294,19 @@ Use the API with migration 000025 applied.
 
 ### Phase 6 release acceptance
 
-Use the API with migration 000018 applied. Open **Settlement** after buying
-the farm expansion. Build a road and cottages, then build a road extension.
-Verify that rowhouses remain locked until water, power, and wastewater
-have spare capacity. Add the required utilities, build a rowhouse, and
-watch residents arrive without leaving the panel. Check that service
-coverage and wellbeing reflect the new residents and that a daily order
-unlocks when its population threshold is met. On another platform, confirm
-the saved buildings, population, wallet, and filled orders. Regenerate
-older scenes to see the new infrastructure and rowhouse models.
+Apply migration 000026. Open **Settlement** after buying the farm expansion.
 
-With migration 000019, build a clinic followed by a hospital, then add a park
-after the road extension. Verify healthcare and recreation coverage and
-wellbeing on the same account across platforms. Regenerate an older Unity
-scene to see the park and hospital geometry.
+1. Build a road, cottages, and a road extension. Verify that rowhouses
+   require spare water, power, and wastewater capacity.
+2. Install utilities and build a rowhouse while leaving one of the
+   workshop, school, or clinic unbuilt. Confirm the pending housing
+   message names the missing service. Build it and confirm the first
+   resident arrives after 60 seconds.
+3. Confirm the cottage and rowhouse counts, then sign in on another
+   platform and check residents, buildings, wallet, and daily orders.
+4. Build a hospital after the clinic and add a park after the road
+   extension. Confirm the healthcare, recreation, and wellbeing changes.
+   Regenerate older Unity scenes to see all infrastructure models.
 
 ### Account profile
 

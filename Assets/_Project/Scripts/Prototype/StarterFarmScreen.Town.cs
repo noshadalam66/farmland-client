@@ -16,6 +16,7 @@ namespace FarmLand.Empire.Prototype
         private Label townSummary;
         private Label townStatus;
         private Label townServices;
+        private Label townMoveIn;
         private double nextResidentRefresh;
         private readonly Dictionary<string, Button> constructionButtons = new Dictionary<string, Button>();
         private static readonly (string Kind, string Name)[] buildingLabels =
@@ -36,7 +37,9 @@ namespace FarmLand.Empire.Prototype
             townStatus.style.whiteSpace = WhiteSpace.Normal;
             townServices = new Label();
             townServices.style.whiteSpace = WhiteSpace.Normal;
+            townMoveIn = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             townPanel.Add(townSummary);
+            townPanel.Add(townMoveIn);
             townPanel.Add(townServices);
             constructionButtons.Clear();
             foreach (var entry in buildingLabels)
@@ -64,11 +67,21 @@ namespace FarmLand.Empire.Prototype
             RenderServiceGeometry(town);
             if (town == null) return;
             townSummary.text = $"Residents: {town.Residents}/{town.HousingCapacity} · Homes: {cottages + CountBuildings(town, "rowhouse")}";
+            if (town.Cohorts != null)
+                townSummary.text += $"\nCottage residents: {town.Cohorts.Cottage} · Rowhouse residents: {town.Cohorts.Rowhouse}";
+            townMoveIn.style.display = town.WaitingHousingCapacity > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (town.WaitingHousingCapacity > 0)
+            {
+                string[] services = town.MissingMoveInServices ?? Array.Empty<string>();
+                string needs = services.Length == 0 ? "more utility capacity" : string.Join(", ", Array.ConvertAll(services,
+                    service => service == "education" ? "a school" : service == "health" ? "a clinic" : "workshop jobs"));
+                townMoveIn.text = $"Housing for {town.WaitingHousingCapacity} residents is waiting for {needs}.";
+            }
             townStatus.text = farm.Expansion?.Owned != true ? "Buy the farm expansion to start a settlement."
                 : roads == 0 ? "Build a road to unlock cottages."
                 : town.NextResidentAt.HasValue
                     ? $"Next resident in {Math.Max(0, Math.Ceiling(ResidentSecondsRemaining(town.NextResidentAt.Value)))}s"
-                : town.Residents < town.HousingCapacity ? "Residents arrive over time."
+                : town.Residents < town.HousingCapacity && town.WaitingHousingCapacity == 0 ? "Residents arrive over time."
                 : string.Empty;
 
             townServices.style.display = town.Served == null ? DisplayStyle.None : DisplayStyle.Flex;
