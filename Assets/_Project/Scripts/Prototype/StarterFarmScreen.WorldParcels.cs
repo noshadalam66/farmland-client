@@ -81,6 +81,14 @@ namespace FarmLand.Empire.Prototype
                     : eligible ? $"{price} coins" : "Terrain unsuitable or not verified";
                 var overview = TerrainPackage.ReadOverview(parcel["overview"] as JObject);
                 if (overview != null) details += "\n" + FormatTerrainOverview(overview);
+                JToken road = parcel["nearestRoadMeters"];
+                if (road != null)
+                    details += road.Type == JTokenType.Null ? "\nNo mapped road within 1 km"
+                        : $"\nNearest mapped road from center: {road.Value<double>():0.#} m";
+                JToken water = parcel["nearestWaterSampleMeters"];
+                if (water != null)
+                    details += water.Type == JTokenType.Null ? "\nNo water samples inside this world"
+                        : $"\nNearest water sample from center: {water.Value<double>():0.#} m";
                 worldParcelRows.Add(new Label($"Parcel {code} · {details}") { style = { whiteSpace = WhiteSpace.Normal } });
                 if (eligible && !owned && farm?.Expansion?.Owned == true)
                     worldParcelRows.Add(new Button(() => StartCoroutine(PurchaseWorldParcel(code, price))) { text = $"Buy parcel {code}" });

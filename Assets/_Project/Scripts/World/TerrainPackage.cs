@@ -126,12 +126,12 @@ namespace FarmLand.Empire.World
             var lines = new List<string>();
             if (geography["label"] is JValue label && label.Type == JTokenType.String)
                 lines.Add(label.Value<string>());
-            foreach (string layer in new[] { "elevation", "water" })
+            foreach (string layer in new[] { "elevation", "water", "roads" })
             {
                 if (geography[layer] is not JObject details ||
                     details["attribution"] is not JValue attribution || attribution.Type != JTokenType.String ||
                     details["license"] is not JValue license || license.Type != JTokenType.String) continue;
-                string layerName = layer == "water" ? "Water" : "Elevation";
+                string layerName = layer == "water" ? "Water" : layer == "roads" ? "Roads" : "Elevation";
                 string source = $"{layerName}: {attribution.Value<string>()} · {license.Value<string>()}";
                 double? resolution = ReadFiniteNumber(details["resolutionMeters"]);
                 if (resolution > 0) source += $" · {resolution.Value:0.##} m nominal";
