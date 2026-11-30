@@ -229,6 +229,8 @@ namespace FarmLand.Empire.Prototype
                         string site = TerrainPackage.ReadStarterSite(result["starterSite"] as JObject, width) != null
                             ? "Starter farm site found." : "No verified starter farm site found.";
                         terrainPreview.text = $"Terrain preview · {WorldAreaLabel(areaKm2, sideMeters)}\n{FormatTerrainOverview(overview)}\n{site}\nElevation data: {source}";
+                        string geography = TerrainPackage.FormatGeography(result["geography"] as JObject);
+                        if (!string.IsNullOrEmpty(geography)) terrainPreview.text += "\n" + geography;
                     }
                 }
                 catch (Exception error) when (error is JsonException || error is InvalidCastException ||
@@ -378,6 +380,7 @@ namespace FarmLand.Empire.Prototype
                     sources.Add($"Elevation: {package.ElevationSource}");
                 if (!string.IsNullOrWhiteSpace(package.WaterSource))
                     sources.Add($"Water: {package.WaterSource}");
+                if (!string.IsNullOrEmpty(package.GeographySummary)) sources.Add(package.GeographySummary);
                 terrainSources.text = string.Join("\n", sources);
             }
             finally

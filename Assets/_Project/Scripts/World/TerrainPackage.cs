@@ -15,7 +15,7 @@ namespace FarmLand.Empire.World
         private readonly int chunksPerAxis;
         private readonly Dictionary<string, string> checksums;
 
-        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site, Dictionary<string, string> checksums)
+        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site, Dictionary<string, string> checksums, string geographySummary)
         {
             this.chunksPerAxis = chunksPerAxis;
             SideMeters = sideMeters;
@@ -25,6 +25,7 @@ namespace FarmLand.Empire.World
             Overview = overview;
             FarmSite = site;
             this.checksums = checksums;
+            GeographySummary = geographySummary;
         }
 
         public int ChunksPerAxis => chunksPerAxis;
@@ -33,6 +34,7 @@ namespace FarmLand.Empire.World
         public bool HasWaterMask { get; }
         public string ElevationSource { get; }
         public string WaterSource { get; }
+        public string GeographySummary { get; }
         public TerrainOverview Overview { get; }
         public StarterSite FarmSite { get; }
 
@@ -107,7 +109,27 @@ namespace FarmLand.Empire.World
             return new TerrainPackage(axis, sideMeters, hasWaterMask,
                 manifest.Value<string>("sourceId"), (water as JObject)?.Value<string>("sourceId"),
                 ReadOverview(manifest["overview"] as JObject),
-                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null, checksums);
+                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null, checksums, FormatGeography(manifest["geography"] as JObject));
+        }
+
+        internal static string FormatGeography(JObject geography)
+        {
+            if (geography == null) return string.Empty;
+            var lines = new List<string>();
+            if (geography["label"] is JValue label && label.Type == JTokenType.String)
+                lines.Add(label.Value<string>());
+            foreach (string layer in new[] { "elevation", "water" })
+            {
+                if (geography[layer] is not JObject details ||
+                    details["attribution"] is not JValue attribution || attribution.Type != JTokenType.String ||
+                    details["license"] is not JValue license || license.Type != JTokenType.String) continue;
+                string layerName = layer == "water" ? "Water" : "Elevation";
+                string source = $"{layerName}: {attribution.Value<string>()} · {license.Value<string>()}";
+                double? resolution = ReadFiniteNumber(details["resolutionMeters"]);
+                if (resolution > 0) source += $" · {resolution.Value:0.##} m nominal";
+                lines.Add(source);
+            }
+            return string.Join("\n", lines);
         }
 
         private static void ReadChecksum(Dictionary<string, string> checksums, string filename, JToken token)
