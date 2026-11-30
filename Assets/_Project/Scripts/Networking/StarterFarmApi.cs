@@ -283,7 +283,7 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FarmCommand
     {
-        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null)
+        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null)
         {
             if (expectedRevision < 0)
                 throw new ArgumentOutOfRangeException(nameof(expectedRevision));
@@ -297,6 +297,7 @@ namespace FarmLand.Empire.Networking
             Building = building;
             OrderKey = orderKey;
             OrderDate = orderDate;
+            ParcelCode = parcelCode;
             ExpectedRevision = expectedRevision;
             CommandId = Guid.NewGuid();
         }
@@ -328,6 +329,12 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand TendCrop(int revision, bool water, bool expansion) =>
             new FarmCommand(water ? "water" : "fertilize", revision, plotId: expansion ? "expansion" : null);
+
+        [JsonProperty("parcelCode", NullValueHandling = NullValueHandling.Ignore)]
+        public string ParcelCode { get; }
+
+        public static FarmCommand BuyWorldParcel(int revision, string parcelCode) =>
+            new FarmCommand("buy_world_parcel", revision, parcelCode: parcelCode);
 
         public static FarmCommand BuyStarterParcel(int revision) => new FarmCommand("buy_starter_parcel", revision);
 

@@ -418,3 +418,9 @@ Before requesting a world, use **Preview terrain** to inspect a rotatable
 relief of the selected boundary. Water appears in blue where a mask is
 available. The relief uses a coarse sample and scales elevation for
 visibility. Changing the coordinates or size clears the previous view.
+
+In a newly generated world, open **World land parcels** and refresh the
+list. After buying the regular farm expansion, buy an available parcel.
+Check the wallet change and confirm the parcel remains owned after signing
+in on another platform. Parcel purchase reserves land for later field and
+construction mechanics. Older worlds without a parcel grid remain playable.

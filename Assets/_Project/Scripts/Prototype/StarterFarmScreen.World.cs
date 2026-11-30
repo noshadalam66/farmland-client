@@ -98,6 +98,7 @@ namespace FarmLand.Empire.Prototype
             terrainOverview.style.whiteSpace = WhiteSpace.Normal;
             worldPanel.Add(terrainOverview);
             BuildTerrainMinimap();
+            BuildWorldParcelPanel();
         }
 
         private void SelectSanFrancisco()
@@ -287,6 +288,7 @@ namespace FarmLand.Empire.Prototype
                 {
                     failedWorldRequestId = null;
                     SetCancellableWorld(null);
+                    worldParcelsPanel.style.display = DisplayStyle.None;
                     savedWorldLocation.text = string.Empty;
                     worldStatus.text = "No world selected. Enter the center of the pilot area.";
                     yield break;
@@ -328,6 +330,7 @@ namespace FarmLand.Empire.Prototype
                         $"Saved area · {areaLabel} · {savedLatitude}, {savedLongitude}");
                 }
 
+                worldParcelsPanel.style.display = worldState == "ready" ? DisplayStyle.Flex : DisplayStyle.None;
                 switch (worldState)
                 {
                     case "queued":
