@@ -47,6 +47,7 @@ namespace FarmLand.Empire.Prototype
         private Label inventory;
         private DropdownField cropSelector;
         private Label cropDetails;
+        private ProgressBar cropProgress;
         private Label otherPlot;
         private DropdownField plotSelector;
         private Button purchaseParcel;
@@ -190,6 +191,9 @@ namespace FarmLand.Empire.Prototype
             cropDetails = new Label();
             cropDetails.style.whiteSpace = WhiteSpace.Normal;
             controls.Add(cropDetails);
+            cropProgress = new ProgressBar { lowValue = 0, highValue = 100, title = "Growth 0%" };
+            cropProgress.style.display = DisplayStyle.None;
+            controls.Add(cropProgress);
             action = new Button(SubmitAction);
             controls.Add(action);
             marketPanel = new VisualElement();
@@ -345,6 +349,16 @@ namespace FarmLand.Empire.Prototype
             cropSelector.SetEnabled(!busy && !reloadRequired && pending == null);
             string selectedCrop = canChooseCrop ? cropSelector.value.ToLowerInvariant() : "wheat";
             RenderCropDetails(emptyPlot, selectedCrop);
+            cropProgress.style.display = selected == null ? DisplayStyle.None : DisplayStyle.Flex;
+            if (selected != null)
+            {
+                int percent = Mathf.FloorToInt(100 * CropGrowth(selected, remaining));
+                if (cropProgress.value != percent)
+                {
+                    cropProgress.value = percent;
+                    cropProgress.title = $"Growth {percent}%";
+                }
+            }
             inventory.text = farm == null ? string.Empty : canChooseCrop
                 ? $"Wheat: {farm.Inventory.Wheat} · Corn: {farm.Inventory.Corn} · Rice: {farm.Inventory.Rice}"
                 : $"Wheat: {farm.Inventory.Wheat}";
@@ -408,9 +422,13 @@ namespace FarmLand.Empire.Prototype
             marker.SetActive(crop != null);
             if (crop == null || visual == null) return;
 
+            visual.Show(crop.Crop, CropGrowth(crop, RemainingSeconds(crop)));
+        }
+
+        private static float CropGrowth(FarmPlot crop, double remaining)
+        {
             double duration = (crop.ReadyAt - crop.PlantedAt).TotalSeconds;
-            float growth = duration > 0 ? Mathf.Clamp01((float)(1 - RemainingSeconds(crop) / duration)) : 1;
-            visual.Show(crop.Crop, growth);
+            return duration > 0 ? Mathf.Clamp01((float)(1 - remaining / duration)) : 1;
         }
 
         private void RenderCropDetails(bool emptyPlot, string crop)
