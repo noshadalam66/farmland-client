@@ -432,3 +432,8 @@ from the parcel center to the nearest mapped road within 1 km.
 When a land-cover dataset is configured, verify that the preview and saved
 world show matching classified sample coverage and the leading terrain
 classes. A saved world generated with an earlier catalog continues to load.
+
+The preview and saved world show station climate normals and the pilot
+soil reference when the catalog supplies them. In **World land parcels**,
+refresh the four-by-four parcel map and select a cell to inspect terrain
+and purchase eligibility. The top row is north.
