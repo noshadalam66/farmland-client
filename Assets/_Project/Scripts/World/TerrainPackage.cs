@@ -164,6 +164,20 @@ namespace FarmLand.Empire.World
                 if (resolution > 0) source += $" · {resolution.Value:0.##} m nominal";
                 lines.Add(source);
             }
+            if (geography["climate"] is JObject climate)
+            {
+                double? mean = ReadFiniteNumber(climate["annualMeanCelsius"]);
+                double? precipitation = ReadFiniteNumber(climate["annualPrecipitationMm"]);
+                if (mean.HasValue && precipitation.HasValue && precipitation.Value >= 0)
+                    lines.Add($"Regional climate ({climate.Value<string>("period")}) · {mean.Value:0.#} °C mean · {precipitation.Value:0.#} mm per year\n{climate.Value<string>("station")} · {climate.Value<string>("sourceId")}");
+            }
+            if (geography["soil"] is JObject soil && soil["description"]?.Type == JTokenType.String)
+            {
+                double? lat = ReadFiniteNumber(soil["referenceLatitude"]);
+                double? lon = ReadFiniteNumber(soil["referenceLongitude"]);
+                if (lat.HasValue && lon.HasValue)
+                    lines.Add($"Pilot soil reference ({lat.Value:0.####}, {lon.Value:0.####}) · {soil.Value<string>("description")} · {soil.Value<string>("sourceId")}");
+            }
             return string.Join("\n", lines);
         }
 
