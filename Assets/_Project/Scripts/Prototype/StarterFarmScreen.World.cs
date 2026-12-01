@@ -508,10 +508,43 @@ namespace FarmLand.Empire.Prototype
             return string.Join("\n", details);
         }
 
+        private JObject terrainDownloadLinks;
+
+        private IEnumerator LoadTerrainDownloadLinks()
+        {
+            terrainDownloadLinks = null;
+            yield return WorldRequest("/v1/world/terrain-links", null, (code, bytes) =>
+            {
+                if (code != 200) return;
+                try
+                {
+                    terrainDownloadLinks = JObject.Parse(Encoding.UTF8.GetString(bytes))["assets"] as JObject;
+                }
+                catch (JsonException) { }
+            });
+        }
+
         private IEnumerator DownloadTerrainAsset(string filename, Action<byte[]> complete)
         {
             const int maxAttempts = 3;
             string progress = worldStatus.text;
+            if (filename == "manifest.json") yield return LoadTerrainDownloadLinks();
+            string path = terrainDownloadLinks?[filename]?.Type == JTokenType.String
+                ? terrainDownloadLinks.Value<string>(filename) : null;
+            if (path != null && System.Text.RegularExpressions.Regex.IsMatch(path, @"\A/v1/terrain-download/[A-Za-z0-9_.-]{1,204}\z"))
+            {
+                using var request = UnityWebRequest.Get(worldOrigin + path);
+                request.redirectLimit = 0;
+                request.timeout = 8;
+                yield return request.SendWebRequest();
+                if (request.result == UnityWebRequest.Result.Success && request.responseCode == 200)
+                {
+                    complete(request.downloadHandler.data);
+                    yield break;
+                }
+                terrainDownloadLinks = null;
+            }
+
             for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 long statusCode = 0;
@@ -573,6 +606,7 @@ namespace FarmLand.Empire.Prototype
             ClosePilotMap();
             ClearTerrainNavigation();
             if (clearDetails && savedWorldLocation != null) savedWorldLocation.text = string.Empty;
+            terrainDownloadLinks = null;
             if (clearDetails && terrainSources != null) terrainSources.text = string.Empty;
             if (clearDetails && terrainPreview != null) ClearTerrainPreview();
             if (clearDetails && terrainOverview != null) terrainOverview.text = string.Empty;
