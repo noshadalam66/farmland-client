@@ -437,3 +437,7 @@ The preview and saved world show station climate normals and the pilot
 soil reference when the catalog supplies them. In **World land parcels**,
 refresh the four-by-four parcel map and select a cell to inspect terrain
 and purchase eligibility. The top row is north.
+
+When a parcel soil layer is configured, select a parcel to see its mapped
+soil unit at the center. A parcel without an unambiguous match shows
+that no soil unit was identified at that point.
