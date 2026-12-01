@@ -28,6 +28,8 @@ namespace FarmLand.Empire.Prototype
         private Button requestTerrain;
         private Label savedWorldLocation;
         private Label terrainSources;
+        private VisualElement regionOptions;
+        private Label regionStatus;
         private Label terrainOverview;
         private Label terrainPreview;
         private GameObject terrainView;
@@ -60,6 +62,13 @@ namespace FarmLand.Empire.Prototype
             worldPanel.Add(customWidth);
             worldPanel.Add(new Button(SelectSanFrancisco) { text = "Use San Francisco test area" });
             AddMapButton();
+            var regionPanel = new Foldout { text = "Supported terrain regions", value = false };
+            regionPanel.Add(new Button(() => StartCoroutine(LoadRegionOptions())) { text = "Load regions" });
+            regionStatus = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            regionOptions = new VisualElement();
+            regionPanel.Add(regionStatus);
+            regionPanel.Add(regionOptions);
+            worldPanel.Add(regionPanel);
             worldPanel.Add(new Button(() => StartCoroutine(PreviewWorld())) { text = "Preview terrain" });
             terrainPreview = new Label { enableRichText = false };
             terrainPreview.style.whiteSpace = WhiteSpace.Normal;
@@ -121,6 +130,57 @@ namespace FarmLand.Empire.Prototype
             {
                 worldPanel.style.display = DisplayStyle.None;
                 ClearTerrainView();
+            }
+        }
+
+        private IEnumerator LoadRegionOptions()
+        {
+            if (busy || session?.SignedIn != true) yield break;
+            busy = true;
+            Render();
+            regionOptions.Clear();
+            regionStatus.text = "Loading terrain regions…";
+            try
+            {
+                long code = 0;
+                byte[] bytes = null;
+                yield return WorldRequest("/v1/world/regions", null, (statusCode, body) =>
+                {
+                    code = statusCode;
+                    bytes = body;
+                });
+                regionStatus.text = "Could not load terrain regions.";
+                if (code != 200 || bytes == null) yield break;
+                try
+                {
+                    var response = JObject.Parse(Encoding.UTF8.GetString(bytes));
+                    if (response["regions"] is not JArray regions) yield break;
+                    foreach (var entry in regions)
+                    {
+                        if (entry is not JObject region || region["center"] is not JObject center ||
+                            region["label"]?.Type != JTokenType.String) continue;
+                        double? lat = center.Value<double?>("latitude");
+                        double? lon = center.Value<double?>("longitude");
+                        if (!lat.HasValue || !lon.HasValue) continue;
+                        string name = region.Value<string>("label");
+                        var option = new Button(() =>
+                        {
+                            if (busy) return;
+                            latitude.value = lat.Value.ToString("R", CultureInfo.InvariantCulture);
+                            longitude.value = lon.Value.ToString("R", CultureInfo.InvariantCulture);
+                            worldStatus.text = "Region selected. Preview the boundary to confirm coverage.";
+                        }) { text = name, enableRichText = false, style = { whiteSpace = WhiteSpace.Normal } };
+                        regionOptions.Add(option);
+                    }
+                    regionStatus.text = regionOptions.childCount > 0
+                        ? "Select a region center." : "No region list is configured. Coordinates can still be entered.";
+                }
+                catch (JsonException) { }
+            }
+            finally
+            {
+                busy = false;
+                Render();
             }
         }
 
