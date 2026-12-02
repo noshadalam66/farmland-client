@@ -462,3 +462,8 @@ Sign in or resume the app with a mature crop or finished production
 batch. **Ready on your farm** lists the items the server reports ready.
 Select **Continue** to dismiss the summary. Open the usual gameplay
 controls to harvest or collect.
+
+Own both plots and verify **Plant both plots** appears when both are
+empty. Choose a crop and plant, then queue a different crop on one field.
+Return when both are mature, use **Harvest both plots**, and verify the
+harvest and queued planting on another device.

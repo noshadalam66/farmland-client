@@ -39,6 +39,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("returnSummary")]
         public FarmReturnSummary ReturnSummary { get; private set; }
 
+        [JsonProperty("bulkFieldsEnabled")]
+        public bool BulkFieldsEnabled { get; private set; }
+
         [JsonProperty("fieldQueueEnabled")]
         public bool FieldQueueEnabled { get; private set; }
 
@@ -345,6 +348,9 @@ namespace FarmLand.Empire.Networking
         }
         public static FarmCommand Harvest(int revision, bool expansion = false) =>
             new FarmCommand("harvest", revision, plotId: expansion ? "expansion" : null);
+
+        public static FarmCommand WorkBothPlots(int revision, string crop) =>
+            new FarmCommand(crop == null ? "harvest_both" : "plant_both", revision, crop);
 
         public static FarmCommand SetCropQueue(int revision, string crop, bool expansion) =>
             new FarmCommand(crop == null ? "clear_crop_queue" : "queue_crop", revision,

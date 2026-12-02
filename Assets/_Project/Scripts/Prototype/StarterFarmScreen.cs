@@ -60,6 +60,8 @@ namespace FarmLand.Empire.Prototype
         private Label nextCrop;
         private Button queueCrop;
         private Button clearCropQueue;
+        private Button plantBoth;
+        private Button harvestBoth;
         private Button waterCrop;
         private Button fertilizeCrop;
         private Label otherPlot;
@@ -236,6 +238,10 @@ namespace FarmLand.Empire.Prototype
             clearCropQueue = new Button(() => SubmitCropQueue(true)) { text = "Clear next crop" };
             controls.Add(queueCrop);
             controls.Add(clearCropQueue);
+            plantBoth = new Button(() => WorkBothPlots(false)) { text = "Plant both plots" };
+            harvestBoth = new Button(() => WorkBothPlots(true)) { text = "Harvest both plots" };
+            controls.Add(plantBoth);
+            controls.Add(harvestBoth);
             cropDetails = new Label();
             cropDetails.style.whiteSpace = WhiteSpace.Normal;
             controls.Add(cropDetails);
@@ -435,6 +441,13 @@ namespace FarmLand.Empire.Prototype
             if (showQueue) nextCrop.text = hasQueuedCrop ? $"Next crop: {CropLabel(selected.QueuedCrop)}" : "Next crop: none";
             cropSelector.SetEnabled(!busy && !reloadRequired && pending == null);
             string selectedCrop = canChooseCrop ? cropSelector.value.ToLowerInvariant() : "wheat";
+            bool showBulk = farm?.BulkFieldsEnabled == true && expansionOwned && !NeedsStarterParcel;
+            plantBoth.style.display = showBulk && farm.Plot == null && farm.Expansion.Plot == null
+                ? DisplayStyle.Flex : DisplayStyle.None;
+            harvestBoth.style.display = showBulk && farm.Plot != null && farm.Expansion.Plot != null
+                ? DisplayStyle.Flex : DisplayStyle.None;
+            plantBoth.SetEnabled(CanWorkBothPlots(false));
+            harvestBoth.SetEnabled(CanWorkBothPlots(true));
             RenderCropDetails(emptyPlot, selectedCrop);
             cropProgress.style.display = selected == null ? DisplayStyle.None : DisplayStyle.Flex;
             if (selected != null)
@@ -593,6 +606,25 @@ namespace FarmLand.Empire.Prototype
                 string details = $"Crop care: {water} · Soil: {soil} · Expected yield: {selected.ExpectedYield}";
                 if (cropCare.text != details) cropCare.text = details;
             }
+        }
+
+        private bool CanWorkBothPlots(bool harvest)
+        {
+            if (busy || reloadRequired || pending != null || farm?.BulkFieldsEnabled != true ||
+                NeedsStarterParcel || farm.Expansion?.Owned != true) return false;
+            FarmPlot starter = farm.Plot;
+            FarmPlot expansion = farm.Expansion.Plot;
+            return harvest ? starter != null && expansion != null &&
+                RemainingSeconds(starter) <= 0 && RemainingSeconds(expansion) <= 0
+                : starter == null && expansion == null;
+        }
+
+        private void WorkBothPlots(bool harvest)
+        {
+            if (!CanWorkBothPlots(harvest)) return;
+            string crop = harvest ? null : cropSelector.value.ToLowerInvariant();
+            pending = FarmCommand.WorkBothPlots(farm.Revision, crop);
+            StartCoroutine(Run(pending));
         }
 
         private void SubmitCropQueue(bool clear)
