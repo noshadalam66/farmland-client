@@ -55,6 +55,9 @@ namespace FarmLand.Empire.Prototype
         private Label cropDetails;
         private ProgressBar cropProgress;
         private Label cropCare;
+        private Label nextCrop;
+        private Button queueCrop;
+        private Button clearCropQueue;
         private Button waterCrop;
         private Button fertilizeCrop;
         private Label otherPlot;
@@ -218,6 +221,12 @@ namespace FarmLand.Empire.Prototype
             controls.Add(inventory);
             cropSelector = new DropdownField("Crop", new List<string> { "Wheat", "Corn", "Rice" }, 0);
             controls.Add(cropSelector);
+            nextCrop = new Label();
+            controls.Add(nextCrop);
+            queueCrop = new Button(() => SubmitCropQueue(false)) { text = "Queue selected crop after harvest" };
+            clearCropQueue = new Button(() => SubmitCropQueue(true)) { text = "Clear next crop" };
+            controls.Add(queueCrop);
+            controls.Add(clearCropQueue);
             cropDetails = new Label();
             cropDetails.style.whiteSpace = WhiteSpace.Normal;
             controls.Add(cropDetails);
@@ -404,7 +413,16 @@ namespace FarmLand.Empire.Prototype
                 purchaseParcel.SetEnabled(!busy && !reloadRequired && pending == null &&
                     farm.Wallet.Coins >= farm.Expansion.Price);
             }
-            cropSelector.style.display = canChooseCrop && emptyPlot ? DisplayStyle.Flex : DisplayStyle.None;
+            bool showQueue = farm?.FieldQueueEnabled == true && selected != null;
+            cropSelector.style.display = canChooseCrop && (emptyPlot || showQueue) ? DisplayStyle.Flex : DisplayStyle.None;
+            nextCrop.style.display = showQueue ? DisplayStyle.Flex : DisplayStyle.None;
+            queueCrop.style.display = showQueue ? DisplayStyle.Flex : DisplayStyle.None;
+            bool hasQueuedCrop = !string.IsNullOrEmpty(selected?.QueuedCrop);
+            clearCropQueue.style.display = showQueue && hasQueuedCrop ? DisplayStyle.Flex : DisplayStyle.None;
+            bool canQueue = showQueue && !busy && !reloadRequired && pending == null;
+            queueCrop.SetEnabled(canQueue && !string.Equals(selected?.QueuedCrop, cropSelector.value, StringComparison.OrdinalIgnoreCase));
+            clearCropQueue.SetEnabled(canQueue);
+            if (showQueue) nextCrop.text = hasQueuedCrop ? $"Next crop: {CropLabel(selected.QueuedCrop)}" : "Next crop: none";
             cropSelector.SetEnabled(!busy && !reloadRequired && pending == null);
             string selectedCrop = canChooseCrop ? cropSelector.value.ToLowerInvariant() : "wheat";
             RenderCropDetails(emptyPlot, selectedCrop);
@@ -567,6 +585,17 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
+        private void SubmitCropQueue(bool clear)
+        {
+            FarmPlot plot = SelectedPlot;
+            if (busy || reloadRequired || pending != null || farm?.FieldQueueEnabled != true || plot == null) return;
+            string crop = clear ? null : cropSelector.value.ToLowerInvariant();
+            if (crop == plot.QueuedCrop) return;
+
+            pending = FarmCommand.SetCropQueue(farm.Revision, crop, ExpansionSelected);
+            StartCoroutine(Run(pending));
+        }
+
         private void TendCrop(bool water)
         {
             FarmPlot selected = SelectedPlot;
@@ -724,6 +753,8 @@ namespace FarmLand.Empire.Prototype
                 "crop_already_mature" => "This crop is ready. Harvest it to continue.",
                 "crop_not_ready" => "The crop is still growing.",
                 "plot_occupied" => "This plot already has a crop.",
+                "plot_queue_empty" => "This plot has no queued crop.",
+                "plot_queue_unchanged" => "This crop is already queued.",
                 "plot_empty" => "There is no crop to harvest.",
                 "insufficient_crop" => "There is no stock left to sell.",
                 "insufficient_coins" => "Earn more coins by selling crops.",
