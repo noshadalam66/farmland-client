@@ -147,6 +147,8 @@ namespace FarmLand.Empire.World
             var lines = new List<string>();
             if (geography["label"] is JValue label && label.Type == JTokenType.String)
                 lines.Add(label.Value<string>());
+            if (geography["biome"]?.Type == JTokenType.String)
+                lines.Add($"Regional biome: {geography.Value<string>("biome")}");
             foreach (string layer in new[] { "elevation", "water", "roads", "landCover" })
             {
                 if (geography[layer] is not JObject details ||

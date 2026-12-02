@@ -531,9 +531,19 @@ namespace FarmLand.Empire.Prototype
             if (filename == "manifest.json") yield return LoadTerrainDownloadLinks();
             string path = terrainDownloadLinks?[filename]?.Type == JTokenType.String
                 ? terrainDownloadLinks.Value<string>(filename) : null;
+            string downloadUrl = null;
             if (path != null && System.Text.RegularExpressions.Regex.IsMatch(path, @"\A/v1/terrain-download/[A-Za-z0-9_.-]{1,204}\z"))
+                downloadUrl = worldOrigin + path;
+            else if (Uri.TryCreate(path, UriKind.Absolute, out Uri storageUrl) &&
+                storageUrl.Scheme == Uri.UriSchemeHttps &&
+                (storageUrl.Host == "storage.googleapis.com" ||
+                    (storageUrl.GetLeftPart(UriPartial.Authority) == worldOrigin &&
+                     storageUrl.AbsolutePath.StartsWith("/terrain/", StringComparison.Ordinal))) &&
+                storageUrl.IsDefaultPort && storageUrl.UserInfo.Length == 0 && storageUrl.Fragment.Length == 0)
+                downloadUrl = storageUrl.AbsoluteUri;
+            if (downloadUrl != null)
             {
-                using var request = UnityWebRequest.Get(worldOrigin + path);
+                using var request = UnityWebRequest.Get(downloadUrl);
                 request.redirectLimit = 0;
                 request.timeout = 8;
                 yield return request.SendWebRequest();
