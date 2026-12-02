@@ -539,7 +539,7 @@ namespace FarmLand.Empire.Prototype
             wallet.text = $"Coins: {farm.Wallet.Coins}";
             foreach (var entry in saleButtons)
             {
-                int price = farm.Market.SellPrices.Count(entry.Key);
+                int price = (farm.Market.NextSalePrices ?? farm.Market.SellPrices).Count(entry.Key);
                 entry.Value.style.display = price > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 entry.Value.text = $"Sell {CropLabel(entry.Key)} · {price} coins";
                 entry.Value.SetEnabled(!busy && !reloadRequired && pending == null &&
@@ -707,7 +707,7 @@ namespace FarmLand.Empire.Prototype
             int coinsNeeded = farm.Expansion.Price - (farm.Wallet?.Coins ?? 0);
             if (farm.Inventory.Wheat > 0 || farm.Inventory.Count("corn") > 0 || farm.Inventory.Count("rice") > 0)
                 return $"Sell crops in the market. You need {coinsNeeded} more coins for the expansion.";
-            if (farm.Plot == null) return "Plant a crop. Rice pays enough to buy the expansion after one harvest.";
+            if (farm.Plot == null) return "Plant and water rice to earn enough for the expansion from one harvest.";
             return "Your crop keeps growing while you're away.";
         }
 

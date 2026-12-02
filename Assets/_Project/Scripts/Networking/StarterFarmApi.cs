@@ -267,6 +267,9 @@ namespace FarmLand.Empire.Networking
     {
         [JsonProperty("sellPrices", Required = Required.Always)]
         public FarmInventory SellPrices { get; private set; }
+
+        [JsonProperty("nextSalePrices")]
+        public FarmInventory NextSalePrices { get; private set; }
     }
 
     public sealed class FarmInventory
