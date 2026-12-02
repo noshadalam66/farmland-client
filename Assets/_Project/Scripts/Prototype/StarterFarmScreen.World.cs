@@ -28,6 +28,8 @@ namespace FarmLand.Empire.Prototype
         private Button requestTerrain;
         private Label savedWorldLocation;
         private Label terrainSources;
+        private VisualElement regionOptions;
+        private Label regionStatus;
         private Label terrainOverview;
         private Label terrainPreview;
         private GameObject terrainView;
@@ -60,6 +62,13 @@ namespace FarmLand.Empire.Prototype
             worldPanel.Add(customWidth);
             worldPanel.Add(new Button(SelectSanFrancisco) { text = "Use San Francisco test area" });
             AddMapButton();
+            var regionPanel = new Foldout { text = "Supported terrain regions", value = false };
+            regionPanel.Add(new Button(() => StartCoroutine(LoadRegionOptions())) { text = "Load regions" });
+            regionStatus = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            regionOptions = new VisualElement();
+            regionPanel.Add(regionStatus);
+            regionPanel.Add(regionOptions);
+            worldPanel.Add(regionPanel);
             worldPanel.Add(new Button(() => StartCoroutine(PreviewWorld())) { text = "Preview terrain" });
             terrainPreview = new Label { enableRichText = false };
             terrainPreview.style.whiteSpace = WhiteSpace.Normal;
@@ -121,6 +130,57 @@ namespace FarmLand.Empire.Prototype
             {
                 worldPanel.style.display = DisplayStyle.None;
                 ClearTerrainView();
+            }
+        }
+
+        private IEnumerator LoadRegionOptions()
+        {
+            if (busy || session?.SignedIn != true) yield break;
+            busy = true;
+            Render();
+            regionOptions.Clear();
+            regionStatus.text = "Loading terrain regions…";
+            try
+            {
+                long code = 0;
+                byte[] bytes = null;
+                yield return WorldRequest("/v1/world/regions", null, (statusCode, body) =>
+                {
+                    code = statusCode;
+                    bytes = body;
+                });
+                regionStatus.text = "Could not load terrain regions.";
+                if (code != 200 || bytes == null) yield break;
+                try
+                {
+                    var response = JObject.Parse(Encoding.UTF8.GetString(bytes));
+                    if (response["regions"] is not JArray regions) yield break;
+                    foreach (var entry in regions)
+                    {
+                        if (entry is not JObject region || region["center"] is not JObject center ||
+                            region["label"]?.Type != JTokenType.String) continue;
+                        double? lat = center.Value<double?>("latitude");
+                        double? lon = center.Value<double?>("longitude");
+                        if (!lat.HasValue || !lon.HasValue) continue;
+                        string name = region.Value<string>("label");
+                        var option = new Button(() =>
+                        {
+                            if (busy) return;
+                            latitude.value = lat.Value.ToString("R", CultureInfo.InvariantCulture);
+                            longitude.value = lon.Value.ToString("R", CultureInfo.InvariantCulture);
+                            worldStatus.text = "Region selected. Preview the boundary to confirm coverage.";
+                        }) { text = name, enableRichText = false, style = { whiteSpace = WhiteSpace.Normal } };
+                        regionOptions.Add(option);
+                    }
+                    regionStatus.text = regionOptions.childCount > 0
+                        ? "Select a region center." : "No region list is configured. Coordinates can still be entered.";
+                }
+                catch (JsonException) { }
+            }
+            finally
+            {
+                busy = false;
+                Render();
             }
         }
 
@@ -448,10 +508,43 @@ namespace FarmLand.Empire.Prototype
             return string.Join("\n", details);
         }
 
+        private JObject terrainDownloadLinks;
+
+        private IEnumerator LoadTerrainDownloadLinks()
+        {
+            terrainDownloadLinks = null;
+            yield return WorldRequest("/v1/world/terrain-links", null, (code, bytes) =>
+            {
+                if (code != 200) return;
+                try
+                {
+                    terrainDownloadLinks = JObject.Parse(Encoding.UTF8.GetString(bytes))["assets"] as JObject;
+                }
+                catch (JsonException) { }
+            });
+        }
+
         private IEnumerator DownloadTerrainAsset(string filename, Action<byte[]> complete)
         {
             const int maxAttempts = 3;
             string progress = worldStatus.text;
+            if (filename == "manifest.json") yield return LoadTerrainDownloadLinks();
+            string path = terrainDownloadLinks?[filename]?.Type == JTokenType.String
+                ? terrainDownloadLinks.Value<string>(filename) : null;
+            if (path != null && System.Text.RegularExpressions.Regex.IsMatch(path, @"\A/v1/terrain-download/[A-Za-z0-9_.-]{1,204}\z"))
+            {
+                using var request = UnityWebRequest.Get(worldOrigin + path);
+                request.redirectLimit = 0;
+                request.timeout = 8;
+                yield return request.SendWebRequest();
+                if (request.result == UnityWebRequest.Result.Success && request.responseCode == 200)
+                {
+                    complete(request.downloadHandler.data);
+                    yield break;
+                }
+                terrainDownloadLinks = null;
+            }
+
             for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
                 long statusCode = 0;
@@ -513,6 +606,7 @@ namespace FarmLand.Empire.Prototype
             ClosePilotMap();
             ClearTerrainNavigation();
             if (clearDetails && savedWorldLocation != null) savedWorldLocation.text = string.Empty;
+            terrainDownloadLinks = null;
             if (clearDetails && terrainSources != null) terrainSources.text = string.Empty;
             if (clearDetails && terrainPreview != null) ClearTerrainPreview();
             if (clearDetails && terrainOverview != null) terrainOverview.text = string.Empty;

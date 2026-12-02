@@ -115,6 +115,11 @@ namespace FarmLand.Empire.Prototype
             if (water != null)
                 details += water.Type == JTokenType.Null ? "\nNo water samples inside this world"
                     : $"\nNearest water sample from center: {water.Value<double>():0.#} m";
+            JToken soil = parcel["soil"];
+            if (soil is JObject mappedSoil && mappedSoil["mapUnitName"]?.Type == JTokenType.String)
+                details += $"\nMapped soil at parcel center: {mappedSoil.Value<string>("mapUnitName")} · {mappedSoil.Value<string>("mapUnitId")}";
+            else if (soil?.Type == JTokenType.Null)
+                details += "\nNo unambiguous soil map unit at the parcel center";
             worldParcelDetails.Add(new Label($"Parcel {code} · {details}") { style = { whiteSpace = WhiteSpace.Normal } });
             if (eligible && !owned && farm?.Expansion?.Owned == true)
                 worldParcelDetails.Add(new Button(() => StartCoroutine(PurchaseWorldParcel(code, price))) { text = $"Buy parcel {code}" });
