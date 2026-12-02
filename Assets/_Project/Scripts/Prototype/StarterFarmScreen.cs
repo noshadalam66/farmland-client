@@ -55,6 +55,8 @@ namespace FarmLand.Empire.Prototype
         private Label cropDetails;
         private ProgressBar cropProgress;
         private Label cropCare;
+        private VisualElement farmReturnPanel;
+        private Label farmReturnDetails;
         private Label nextCrop;
         private Button queueCrop;
         private Button clearCropQueue;
@@ -148,7 +150,7 @@ namespace FarmLand.Empire.Prototype
                 refreshOnResume = true;
                 return;
             }
-            StartCoroutine(Run(null));
+            StartCoroutine(Run(null, showReturnSummary: true));
         }
 
         private void BuildScreen()
@@ -219,6 +221,13 @@ namespace FarmLand.Empire.Prototype
             inventory = new Label();
             inventory.style.whiteSpace = WhiteSpace.Normal;
             controls.Add(inventory);
+            farmReturnPanel = new VisualElement();
+            farmReturnPanel.style.display = DisplayStyle.None;
+            farmReturnPanel.Add(new Label("Ready on your farm"));
+            farmReturnDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            farmReturnPanel.Add(farmReturnDetails);
+            farmReturnPanel.Add(new Button(() => ShowFarmReturn(null)) { text = "Continue" });
+            controls.Insert(0, farmReturnPanel);
             cropSelector = new DropdownField("Crop", new List<string> { "Wheat", "Corn", "Rice" }, 0);
             controls.Add(cropSelector);
             nextCrop = new Label();
@@ -326,13 +335,14 @@ namespace FarmLand.Empire.Prototype
                 Render();
                 yield break;
             }
-            yield return Run(null);
+            yield return Run(null, showReturnSummary: true);
         }
 
         private void SignOut()
         {
             session?.SignOut();
             reportedFarmOpened = false;
+            ShowFarmReturn(null);
             SetSupportReference(null);
             ClearTerrainView();
             if (worldPanel != null) worldPanel.style.display = DisplayStyle.None;
@@ -627,7 +637,7 @@ namespace FarmLand.Empire.Prototype
             _ => "Wheat",
         };
 
-        private IEnumerator Run(FarmCommand command, bool retry = false)
+        private IEnumerator Run(FarmCommand command, bool retry = false, bool showReturnSummary = false)
         {
             if (busy || !session.SignedIn) yield break;
             busy = true;
@@ -665,6 +675,7 @@ namespace FarmLand.Empire.Prototype
             {
                 pending = null;
                 ApplyState(result.State);
+                if (result.Succeeded) ShowFarmReturn(showReturnSummary ? result.State.ReturnSummary : null);
                 status.text = result.Succeeded
                     ? (command == null ? string.Empty : "Farm saved.")
                     : ConflictMessage(result.Code);
@@ -727,6 +738,23 @@ namespace FarmLand.Empire.Prototype
             yield return session.GetToken(false, value => token = value);
             if (token != null && session.SignedIn && PlayerPrefs.GetInt(AnalyticsPreference, 0) != 0)
                 yield return api.ReportFarmOpened(token, platform);
+        }
+
+        private void ShowFarmReturn(FarmReturnSummary summary)
+        {
+            if (farmReturnPanel == null) return;
+            var items = new List<string>();
+            if (summary != null)
+            {
+                if (summary.Crops > 0) items.Add($"Plots ready to harvest: {summary.Crops}");
+                if (summary.AnimalProducts > 0) items.Add($"Animals with products ready: {summary.AnimalProducts}");
+                if (summary.Offspring) items.Add("Offspring ready to collect");
+                if (summary.Flour) items.Add("Flour ready to collect");
+                if (summary.BreadBatches > 0) items.Add($"Bread batches ready: {summary.BreadBatches}");
+                if (summary.BreadStorageFull) items.Add("Free bread storage before collecting.");
+            }
+            farmReturnDetails.text = string.Join("\n", items);
+            farmReturnPanel.style.display = items.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void ApplyState(FarmState state)

@@ -36,6 +36,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("wallet")]
         public FarmWallet Wallet { get; private set; }
 
+        [JsonProperty("returnSummary")]
+        public FarmReturnSummary ReturnSummary { get; private set; }
+
         [JsonProperty("fieldQueueEnabled")]
         public bool FieldQueueEnabled { get; private set; }
 
@@ -65,6 +68,16 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("townOrders")]
         public FarmTownOrders TownOrders { get; private set; }
+    }
+
+    public sealed class FarmReturnSummary
+    {
+        [JsonProperty("crops")] public int Crops { get; private set; }
+        [JsonProperty("animalProducts")] public int AnimalProducts { get; private set; }
+        [JsonProperty("offspring")] public bool Offspring { get; private set; }
+        [JsonProperty("flour")] public bool Flour { get; private set; }
+        [JsonProperty("breadBatches")] public int BreadBatches { get; private set; }
+        [JsonProperty("breadStorageFull")] public bool BreadStorageFull { get; private set; }
     }
 
     public sealed class FarmStarterParcel
