@@ -462,3 +462,27 @@ Sign in or resume the app with a mature crop or finished production
 batch. **Ready on your farm** lists the items the server reports ready.
 Select **Continue** to dismiss the summary. Open the usual gameplay
 controls to harvest or collect.
+
+Own both plots and verify **Plant both plots** appears when both are
+empty. Choose a crop and plant, then queue a different crop on one field.
+Return when both are mature, use **Harvest both plots**, and verify the
+harvest and queued planting on another device.
+
+Choose an expanded crop from the catalogue, harvest it, and verify it
+appears in inventory and can be sold. Install irrigation on one owned
+plot and verify the other is unaffected. Rotate to a different crop,
+fertilize it, and verify its yield estimate. Harvest orchard fruit
+without a different queued crop and confirm that it begins regrowing.
+
+Verify that single and bulk planting display the seed cost and account
+for available coins. Queue a paid crop, replace it with a cheaper seed, then
+clear it and verify the displayed refund. After buying the expansion, hire a
+farmhand on a growing crop and verify that the updated timer is visible
+after signing in to the same account on another platform.
+
+Check the field condition panel and soil forecast before and after fertilizing.
+A summer crop with active pests should show a treatment action and an alert in
+the return summary. After buying a tractor, confirm existing timers stay the
+same and newly started cycles use the shorter growth time. On touch, select
+both fields by tapping each in scene selection mode. On desktop, drag from
+one field to the other. Confirm a bulk command applies to both fields.
