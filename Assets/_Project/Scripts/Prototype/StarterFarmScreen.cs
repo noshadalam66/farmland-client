@@ -55,6 +55,11 @@ namespace FarmLand.Empire.Prototype
         private Label cropDetails;
         private ProgressBar cropProgress;
         private Label cropCare;
+        private VisualElement farmReturnPanel;
+        private Label farmReturnDetails;
+        private Label nextCrop;
+        private Button queueCrop;
+        private Button clearCropQueue;
         private Button waterCrop;
         private Button fertilizeCrop;
         private Label otherPlot;
@@ -145,7 +150,7 @@ namespace FarmLand.Empire.Prototype
                 refreshOnResume = true;
                 return;
             }
-            StartCoroutine(Run(null));
+            StartCoroutine(Run(null, showReturnSummary: true));
         }
 
         private void BuildScreen()
@@ -216,8 +221,21 @@ namespace FarmLand.Empire.Prototype
             inventory = new Label();
             inventory.style.whiteSpace = WhiteSpace.Normal;
             controls.Add(inventory);
+            farmReturnPanel = new VisualElement();
+            farmReturnPanel.style.display = DisplayStyle.None;
+            farmReturnPanel.Add(new Label("Ready on your farm"));
+            farmReturnDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            farmReturnPanel.Add(farmReturnDetails);
+            farmReturnPanel.Add(new Button(() => ShowFarmReturn(null)) { text = "Continue" });
+            controls.Insert(0, farmReturnPanel);
             cropSelector = new DropdownField("Crop", new List<string> { "Wheat", "Corn", "Rice" }, 0);
             controls.Add(cropSelector);
+            nextCrop = new Label();
+            controls.Add(nextCrop);
+            queueCrop = new Button(() => SubmitCropQueue(false)) { text = "Queue selected crop after harvest" };
+            clearCropQueue = new Button(() => SubmitCropQueue(true)) { text = "Clear next crop" };
+            controls.Add(queueCrop);
+            controls.Add(clearCropQueue);
             cropDetails = new Label();
             cropDetails.style.whiteSpace = WhiteSpace.Normal;
             controls.Add(cropDetails);
@@ -317,13 +335,14 @@ namespace FarmLand.Empire.Prototype
                 Render();
                 yield break;
             }
-            yield return Run(null);
+            yield return Run(null, showReturnSummary: true);
         }
 
         private void SignOut()
         {
             session?.SignOut();
             reportedFarmOpened = false;
+            ShowFarmReturn(null);
             SetSupportReference(null);
             ClearTerrainView();
             if (worldPanel != null) worldPanel.style.display = DisplayStyle.None;
@@ -404,7 +423,16 @@ namespace FarmLand.Empire.Prototype
                 purchaseParcel.SetEnabled(!busy && !reloadRequired && pending == null &&
                     farm.Wallet.Coins >= farm.Expansion.Price);
             }
-            cropSelector.style.display = canChooseCrop && emptyPlot ? DisplayStyle.Flex : DisplayStyle.None;
+            bool showQueue = farm?.FieldQueueEnabled == true && selected != null;
+            cropSelector.style.display = canChooseCrop && (emptyPlot || showQueue) ? DisplayStyle.Flex : DisplayStyle.None;
+            nextCrop.style.display = showQueue ? DisplayStyle.Flex : DisplayStyle.None;
+            queueCrop.style.display = showQueue ? DisplayStyle.Flex : DisplayStyle.None;
+            bool hasQueuedCrop = !string.IsNullOrEmpty(selected?.QueuedCrop);
+            clearCropQueue.style.display = showQueue && hasQueuedCrop ? DisplayStyle.Flex : DisplayStyle.None;
+            bool canQueue = showQueue && !busy && !reloadRequired && pending == null;
+            queueCrop.SetEnabled(canQueue && !string.Equals(selected?.QueuedCrop, cropSelector.value, StringComparison.OrdinalIgnoreCase));
+            clearCropQueue.SetEnabled(canQueue);
+            if (showQueue) nextCrop.text = hasQueuedCrop ? $"Next crop: {CropLabel(selected.QueuedCrop)}" : "Next crop: none";
             cropSelector.SetEnabled(!busy && !reloadRequired && pending == null);
             string selectedCrop = canChooseCrop ? cropSelector.value.ToLowerInvariant() : "wheat";
             RenderCropDetails(emptyPlot, selectedCrop);
@@ -567,6 +595,17 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
+        private void SubmitCropQueue(bool clear)
+        {
+            FarmPlot plot = SelectedPlot;
+            if (busy || reloadRequired || pending != null || farm?.FieldQueueEnabled != true || plot == null) return;
+            string crop = clear ? null : cropSelector.value.ToLowerInvariant();
+            if (crop == plot.QueuedCrop) return;
+
+            pending = FarmCommand.SetCropQueue(farm.Revision, crop, ExpansionSelected);
+            StartCoroutine(Run(pending));
+        }
+
         private void TendCrop(bool water)
         {
             FarmPlot selected = SelectedPlot;
@@ -598,7 +637,7 @@ namespace FarmLand.Empire.Prototype
             _ => "Wheat",
         };
 
-        private IEnumerator Run(FarmCommand command, bool retry = false)
+        private IEnumerator Run(FarmCommand command, bool retry = false, bool showReturnSummary = false)
         {
             if (busy || !session.SignedIn) yield break;
             busy = true;
@@ -636,6 +675,7 @@ namespace FarmLand.Empire.Prototype
             {
                 pending = null;
                 ApplyState(result.State);
+                if (result.Succeeded) ShowFarmReturn(showReturnSummary ? result.State.ReturnSummary : null);
                 status.text = result.Succeeded
                     ? (command == null ? string.Empty : "Farm saved.")
                     : ConflictMessage(result.Code);
@@ -700,6 +740,23 @@ namespace FarmLand.Empire.Prototype
                 yield return api.ReportFarmOpened(token, platform);
         }
 
+        private void ShowFarmReturn(FarmReturnSummary summary)
+        {
+            if (farmReturnPanel == null) return;
+            var items = new List<string>();
+            if (summary != null)
+            {
+                if (summary.Crops > 0) items.Add($"Plots ready to harvest: {summary.Crops}");
+                if (summary.AnimalProducts > 0) items.Add($"Animals with products ready: {summary.AnimalProducts}");
+                if (summary.Offspring) items.Add("Offspring ready to collect");
+                if (summary.Flour) items.Add("Flour ready to collect");
+                if (summary.BreadBatches > 0) items.Add($"Bread batches ready: {summary.BreadBatches}");
+                if (summary.BreadStorageFull) items.Add("Free bread storage before collecting.");
+            }
+            farmReturnDetails.text = string.Join("\n", items);
+            farmReturnPanel.style.display = items.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         private void ApplyState(FarmState state)
         {
             farm = state;
@@ -724,6 +781,8 @@ namespace FarmLand.Empire.Prototype
                 "crop_already_mature" => "This crop is ready. Harvest it to continue.",
                 "crop_not_ready" => "The crop is still growing.",
                 "plot_occupied" => "This plot already has a crop.",
+                "plot_queue_empty" => "This plot has no queued crop.",
+                "plot_queue_unchanged" => "This crop is already queued.",
                 "plot_empty" => "There is no crop to harvest.",
                 "insufficient_crop" => "There is no stock left to sell.",
                 "insufficient_coins" => "Earn more coins by selling crops.",

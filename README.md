@@ -450,3 +450,15 @@ Configured regional biome labels appear with terrain source details.
 With the cloud terrain backend enabled, verify a saved world loads via
 a signed link and that an expired link falls back to the signed-in API
 download. Repeat on WebGL, Android, and iOS.
+
+### Phase 10 field queue acceptance
+
+On an occupied plot, choose a crop and select **Queue selected crop after
+harvest**. Check the queue on another device. Clear it and queue again,
+then harvest the current crop and verify the next one starts automatically.
+Verify that the starter and expansion queues can be edited independently.
+
+Sign in or resume the app with a mature crop or finished production
+batch. **Ready on your farm** lists the items the server reports ready.
+Select **Continue** to dismiss the summary. Open the usual gameplay
+controls to harvest or collect.

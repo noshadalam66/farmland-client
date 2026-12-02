@@ -36,6 +36,12 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("wallet")]
         public FarmWallet Wallet { get; private set; }
 
+        [JsonProperty("returnSummary")]
+        public FarmReturnSummary ReturnSummary { get; private set; }
+
+        [JsonProperty("fieldQueueEnabled")]
+        public bool FieldQueueEnabled { get; private set; }
+
         [JsonProperty("cropGrowthMilliseconds")]
         public System.Collections.Generic.Dictionary<string, int> CropGrowthMilliseconds { get; private set; }
 
@@ -62,6 +68,16 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("townOrders")]
         public FarmTownOrders TownOrders { get; private set; }
+    }
+
+    public sealed class FarmReturnSummary
+    {
+        [JsonProperty("crops")] public int Crops { get; private set; }
+        [JsonProperty("animalProducts")] public int AnimalProducts { get; private set; }
+        [JsonProperty("offspring")] public bool Offspring { get; private set; }
+        [JsonProperty("flour")] public bool Flour { get; private set; }
+        [JsonProperty("breadBatches")] public int BreadBatches { get; private set; }
+        [JsonProperty("breadStorageFull")] public bool BreadStorageFull { get; private set; }
     }
 
     public sealed class FarmStarterParcel
@@ -265,6 +281,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("crop")]
         public string Crop { get; private set; } = "wheat";
 
+        [JsonProperty("queuedCrop")]
+        public string QueuedCrop { get; private set; }
+
         [JsonProperty("plantedAt", Required = Required.Always)]
         public DateTimeOffset PlantedAt { get; private set; }
 
@@ -326,6 +345,10 @@ namespace FarmLand.Empire.Networking
         }
         public static FarmCommand Harvest(int revision, bool expansion = false) =>
             new FarmCommand("harvest", revision, plotId: expansion ? "expansion" : null);
+
+        public static FarmCommand SetCropQueue(int revision, string crop, bool expansion) =>
+            new FarmCommand(crop == null ? "clear_crop_queue" : "queue_crop", revision,
+                crop, plotId: expansion ? "expansion" : null);
 
         public static FarmCommand TendCrop(int revision, bool water, bool expansion) =>
             new FarmCommand(water ? "water" : "fertilize", revision, plotId: expansion ? "expansion" : null);
