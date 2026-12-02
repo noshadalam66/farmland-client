@@ -51,6 +51,12 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("cropGrowthMilliseconds")]
         public System.Collections.Generic.Dictionary<string, int> CropGrowthMilliseconds { get; private set; }
 
+        [JsonProperty("tractor")]
+        public FarmTractor Tractor { get; private set; }
+
+        [JsonProperty("soil")]
+        public FarmSoil Soil { get; private set; }
+
         [JsonProperty("farmhand")]
         public FarmhandOffer Farmhand { get; private set; }
 
@@ -91,6 +97,8 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FarmReturnSummary
     {
+        [JsonProperty("treatablePlots")] public int TreatablePlots { get; private set; }
+        [JsonProperty("offlineExpenses")] public int OfflineExpenses { get; private set; }
         [JsonProperty("crops")] public int Crops { get; private set; }
         [JsonProperty("animalProducts")] public int AnimalProducts { get; private set; }
         [JsonProperty("offspring")] public bool Offspring { get; private set; }
@@ -314,6 +322,51 @@ namespace FarmLand.Empire.Networking
         public int MaxSeconds { get; private set; }
     }
 
+    public sealed class FarmTractor
+    {
+        [JsonProperty("owned")]
+        public bool Owned { get; private set; }
+
+        [JsonProperty("unlocked")]
+        public bool Unlocked { get; private set; }
+
+        [JsonProperty("price")]
+        public int Price { get; private set; }
+
+        [JsonProperty("reductionPercent")]
+        public int ReductionPercent { get; private set; }
+    }
+
+    public sealed class FarmSoil
+    {
+        [JsonProperty("starter")]
+        public int Starter { get; private set; }
+
+        [JsonProperty("expansion")]
+        public int? Expansion { get; private set; }
+    }
+
+    public sealed class FieldCondition
+    {
+        [JsonProperty("season")]
+        public string Season { get; private set; }
+
+        [JsonProperty("stage")]
+        public string Stage { get; private set; }
+
+        [JsonProperty("nutrients")]
+        public int Nutrients { get; private set; }
+
+        [JsonProperty("health")]
+        public int Health { get; private set; }
+
+        [JsonProperty("quality")]
+        public string Quality { get; private set; }
+
+        [JsonProperty("pestActive")]
+        public bool PestActive { get; private set; }
+    }
+
     public sealed class FarmPlot
     {
         [JsonProperty("crop")]
@@ -324,6 +377,9 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("queuedCrop")]
         public string QueuedCrop { get; private set; }
+
+        [JsonProperty("condition")]
+        public FieldCondition Condition { get; private set; }
 
         [JsonProperty("farmhandUsed")]
         public bool FarmhandUsed { get; private set; }
@@ -405,6 +461,12 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand HireFarmhand(int revision, bool expansion) =>
             new FarmCommand("hire_farmhand", revision, plotId: expansion ? "expansion" : null);
+
+        public static FarmCommand BuyTractor(int revision) =>
+            new FarmCommand("buy_tractor", revision);
+
+        public static FarmCommand TreatPests(int revision, bool expansion) =>
+            new FarmCommand("treat_pests", revision, plotId: expansion ? "expansion" : null);
 
         public static FarmCommand TendCrop(int revision, bool water, bool expansion) =>
             new FarmCommand(water ? "water" : "fertilize", revision, plotId: expansion ? "expansion" : null);

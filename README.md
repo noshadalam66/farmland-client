@@ -479,3 +479,10 @@ for available coins. Queue a paid crop, replace it with a cheaper seed, then
 clear it and verify the displayed refund. After buying the expansion, hire a
 farmhand on a growing crop and verify that the updated timer is visible
 after signing in to the same account on another platform.
+
+Check the field condition panel and soil forecast before and after fertilizing.
+A summer crop with active pests should show a treatment action and an alert in
+the return summary. After buying a tractor, confirm existing timers stay the
+same and newly started cycles use the shorter growth time. On touch, select
+both fields by tapping each in scene selection mode. On desktop, drag from
+one field to the other. Confirm a bulk command applies to both fields.
