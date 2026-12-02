@@ -445,3 +445,8 @@ that no soil unit was identified at that point.
 Open **Supported terrain regions**, load the list, and select a center.
 Verify the coordinates change and preview the chosen area. A deployment
 using single-source settings still accepts manual coordinates.
+
+Configured regional biome labels appear with terrain source details.
+With the cloud terrain backend enabled, verify a saved world loads via
+a signed link and that an expired link falls back to the signed-in API
+download. Repeat on WebGL, Android, and iOS.
