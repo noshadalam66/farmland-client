@@ -51,6 +51,12 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("cropGrowthMilliseconds")]
         public System.Collections.Generic.Dictionary<string, int> CropGrowthMilliseconds { get; private set; }
 
+        [JsonProperty("farmhand")]
+        public FarmhandOffer Farmhand { get; private set; }
+
+        [JsonProperty("cropSeedPrices")]
+        public System.Collections.Generic.Dictionary<string, int> CropSeedPrices { get; private set; }
+
         [JsonProperty("market")]
         public FarmMarket Market { get; private set; }
 
@@ -296,6 +302,18 @@ namespace FarmLand.Empire.Networking
         };
     }
 
+    public sealed class FarmhandOffer
+    {
+        [JsonProperty("unlocked")]
+        public bool Unlocked { get; private set; }
+
+        [JsonProperty("price")]
+        public int Price { get; private set; }
+
+        [JsonProperty("maxSeconds")]
+        public int MaxSeconds { get; private set; }
+    }
+
     public sealed class FarmPlot
     {
         [JsonProperty("crop")]
@@ -306,6 +324,12 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("queuedCrop")]
         public string QueuedCrop { get; private set; }
+
+        [JsonProperty("farmhandUsed")]
+        public bool FarmhandUsed { get; private set; }
+
+        [JsonProperty("reservedSeedCoins")]
+        public int ReservedSeedCoins { get; private set; }
 
         [JsonProperty("plantedAt", Required = Required.Always)]
         public DateTimeOffset PlantedAt { get; private set; }
@@ -378,6 +402,9 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand InstallIrrigation(int revision, bool expansion) =>
             new FarmCommand("install_irrigation", revision, plotId: expansion ? "expansion" : null);
+
+        public static FarmCommand HireFarmhand(int revision, bool expansion) =>
+            new FarmCommand("hire_farmhand", revision, plotId: expansion ? "expansion" : null);
 
         public static FarmCommand TendCrop(int revision, bool water, bool expansion) =>
             new FarmCommand(water ? "water" : "fertilize", revision, plotId: expansion ? "expansion" : null);

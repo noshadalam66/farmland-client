@@ -473,3 +473,9 @@ appears in inventory and can be sold. Install irrigation on one owned
 plot and verify the other is unaffected. Rotate to a different crop,
 fertilize it, and verify its yield estimate. Harvest orchard fruit
 without a different queued crop and confirm that it begins regrowing.
+
+Verify that single and bulk planting display the seed cost and account
+for available coins. Queue a paid crop, replace it with a cheaper seed, then
+clear it and verify the displayed refund. After buying the expansion, hire a
+farmhand on a growing crop and verify that the updated timer is visible
+after signing in to the same account on another platform.
