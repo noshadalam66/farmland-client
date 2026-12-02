@@ -486,3 +486,7 @@ the return summary. After buying a tractor, confirm existing timers stay the
 same and newly started cycles use the shorter growth time. On touch, select
 both fields by tapping each in scene selection mode. On desktop, drag from
 one field to the other. Confirm a bulk command applies to both fields.
+
+Check the market lists the server's quoted price for the next crop unit.
+Sell a high-grade harvest and confirm the quoted premium is credited once.
+Existing, ungraded inventory sells at the base price.
