@@ -52,6 +52,7 @@ namespace FarmLand.Empire.Prototype
         private Label plot;
         private Label inventory;
         private DropdownField cropSelector;
+        private Dictionary<string, int> displayedCropDurations;
         private Label cropDetails;
         private ProgressBar cropProgress;
         private Label cropCare;
@@ -63,6 +64,7 @@ namespace FarmLand.Empire.Prototype
         private Button plantBoth;
         private Button harvestBoth;
         private Button waterCrop;
+        private Button installIrrigation;
         private Button fertilizeCrop;
         private Label otherPlot;
         private DropdownField plotSelector;
@@ -253,6 +255,8 @@ namespace FarmLand.Empire.Prototype
             waterCrop = new Button(() => TendCrop(true)) { text = "Water crop" };
             fertilizeCrop = new Button(() => TendCrop(false)) { text = "Fertilize crop" };
             controls.Add(waterCrop);
+            installIrrigation = new Button(InstallSelectedIrrigation);
+            controls.Add(installIrrigation);
             controls.Add(fertilizeCrop);
             action = new Button(SubmitAction);
             controls.Add(action);
@@ -261,7 +265,7 @@ namespace FarmLand.Empire.Prototype
             wallet = new Label();
             marketPanel.Add(wallet);
             saleButtons.Clear();
-            foreach (string crop in new[] { "wheat", "corn", "rice" })
+            foreach (string crop in FarmInventory.CropCodes)
             {
                 var sell = new Button(() => SellCrop(crop));
                 saleButtons.Add(crop, sell);
@@ -429,6 +433,7 @@ namespace FarmLand.Empire.Prototype
                 purchaseParcel.SetEnabled(!busy && !reloadRequired && pending == null &&
                     farm.Wallet.Coins >= farm.Expansion.Price);
             }
+            RefreshCropChoices();
             bool showQueue = farm?.FieldQueueEnabled == true && selected != null;
             cropSelector.style.display = canChooseCrop && (emptyPlot || showQueue) ? DisplayStyle.Flex : DisplayStyle.None;
             nextCrop.style.display = showQueue ? DisplayStyle.Flex : DisplayStyle.None;
@@ -459,10 +464,14 @@ namespace FarmLand.Empire.Prototype
                     cropProgress.title = $"Growth {percent}%";
                 }
             }
+            FarmIrrigation irrigation = farm?.Irrigation;
+            bool irrigated = (ExpansionSelected ? irrigation?.Expansion : irrigation?.Starter) == true;
+            installIrrigation.style.display = irrigation != null && !NeedsStarterParcel ? DisplayStyle.Flex : DisplayStyle.None;
+            if (irrigation != null)
+                installIrrigation.text = irrigated ? "Irrigation installed" : $"Install irrigation · {irrigation.Price} coins";
+            installIrrigation.SetEnabled(CanInstallIrrigation());
             RenderCropCare(selected, remaining);
-            inventory.text = farm == null ? string.Empty : canChooseCrop
-                ? $"Wheat: {farm.Inventory.Wheat} · Corn: {farm.Inventory.Corn} · Rice: {farm.Inventory.Rice}"
-                : $"Wheat: {farm.Inventory.Wheat}";
+            inventory.text = farm == null ? string.Empty : CropInventoryText(canChooseCrop);
 
             plot.text = farm == null ? (busy ? "Loading farm…" : "Farm unavailable")
                 : NeedsStarterParcel ? "Starter parcel available" : PlotStatus(selected, remaining);
@@ -485,6 +494,7 @@ namespace FarmLand.Empire.Prototype
             foreach (var entry in saleButtons)
             {
                 int price = farm.Market.SellPrices.Count(entry.Key);
+                entry.Value.style.display = price > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 entry.Value.text = $"Sell {CropLabel(entry.Key)} · {price} coins";
                 entry.Value.SetEnabled(!busy && !reloadRequired && pending == null &&
                     price > 0 && farm.Inventory.Count(entry.Key) > 0);
@@ -542,7 +552,7 @@ namespace FarmLand.Empire.Prototype
             }
 
             int price = farm.Market?.SellPrices?.Count(crop) ?? 0;
-            string forecast = $"Grows in {Math.Ceiling(milliseconds / 1000.0)}s · Yields 1–2 units";
+            string forecast = $"Grows in {Math.Ceiling(milliseconds / 1000.0)}s";
             cropDetails.text = price > 0 ? $"{forecast} · {price} coins per unit" : forecast;
             cropDetails.style.display = DisplayStyle.Flex;
         }
@@ -604,6 +614,7 @@ namespace FarmLand.Empire.Prototype
                 string water = selected.Watered ? "watered" : "unwatered";
                 string soil = selected.Fertilized ? "fertilized" : "unfertilized";
                 string details = $"Crop care: {water} · Soil: {soil} · Expected yield: {selected.ExpectedYield}";
+                if (selected.Rotated) details += " · Rotated crop";
                 if (cropCare.text != details) cropCare.text = details;
             }
         }
@@ -638,6 +649,21 @@ namespace FarmLand.Empire.Prototype
             StartCoroutine(Run(pending));
         }
 
+        private bool CanInstallIrrigation()
+        {
+            var irrigation = farm?.Irrigation;
+            return irrigation != null && farm.Wallet != null && !NeedsStarterParcel &&
+                !(ExpansionSelected ? irrigation.Expansion : irrigation.Starter) &&
+                farm.Wallet.Coins >= irrigation.Price && !busy && !reloadRequired && pending == null;
+        }
+
+        private void InstallSelectedIrrigation()
+        {
+            if (!CanInstallIrrigation()) return;
+            pending = FarmCommand.InstallIrrigation(farm.Revision, ExpansionSelected);
+            StartCoroutine(Run(pending));
+        }
+
         private void TendCrop(bool water)
         {
             FarmPlot selected = SelectedPlot;
@@ -662,12 +688,36 @@ namespace FarmLand.Empire.Prototype
             StartCoroutine(Run(pending, retry));
         }
 
-        private static string CropLabel(string crop) => crop switch
+        private void RefreshCropChoices()
         {
-            "corn" => "Corn",
-            "rice" => "Rice",
-            _ => "Wheat",
-        };
+            var durations = farm?.CropGrowthMilliseconds;
+            if (ReferenceEquals(displayedCropDurations, durations)) return;
+            displayedCropDurations = durations;
+            var choices = new List<string>();
+            foreach (string crop in FarmInventory.CropCodes)
+                if (durations == null ? crop == "wheat" || crop == "corn" || crop == "rice" : durations.ContainsKey(crop))
+                    choices.Add(CropLabel(crop));
+            if (choices.Count == 0) choices.Add("Wheat");
+            string current = cropSelector.value;
+            cropSelector.choices = choices;
+            cropSelector.SetValueWithoutNotify(choices.Contains(current) ? current : choices[0]);
+        }
+
+        private string CropInventoryText(bool canChooseCrop)
+        {
+            if (!canChooseCrop) return $"Wheat: {farm.Inventory.Wheat}";
+            var stock = new List<string>();
+            foreach (string crop in FarmInventory.CropCodes)
+            {
+                int count = farm.Inventory.Count(crop);
+                if (count > 0 || crop == "wheat" || crop == "corn" || crop == "rice")
+                    stock.Add($"{CropLabel(crop)}: {count}");
+            }
+            return string.Join(" · ", stock);
+        }
+
+        private static string CropLabel(string crop) => string.IsNullOrEmpty(crop)
+            ? "Wheat" : char.ToUpperInvariant(crop[0]) + crop.Substring(1);
 
         private IEnumerator Run(FarmCommand command, bool retry = false, bool showReturnSummary = false)
         {
@@ -812,6 +862,7 @@ namespace FarmLand.Empire.Prototype
                 "crop_already_tended" => "This crop already received that treatment.",
                 "crop_already_mature" => "This crop is ready. Harvest it to continue.",
                 "crop_not_ready" => "The crop is still growing.",
+                "irrigation_already_installed" => "This plot already has irrigation.",
                 "plot_occupied" => "This plot already has a crop.",
                 "plot_queue_empty" => "This plot has no queued crop.",
                 "plot_queue_unchanged" => "This crop is already queued.",

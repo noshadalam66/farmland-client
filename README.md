@@ -467,3 +467,9 @@ Own both plots and verify **Plant both plots** appears when both are
 empty. Choose a crop and plant, then queue a different crop on one field.
 Return when both are mature, use **Harvest both plots**, and verify the
 harvest and queued planting on another device.
+
+Choose an expanded crop from the catalogue, harvest it, and verify it
+appears in inventory and can be sold. Install irrigation on one owned
+plot and verify the other is unaffected. Rotate to a different crop,
+fertilize it, and verify its yield estimate. Harvest orchard fruit
+without a different queued crop and confirm that it begins regrowing.

@@ -39,6 +39,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("returnSummary")]
         public FarmReturnSummary ReturnSummary { get; private set; }
 
+        [JsonProperty("irrigation")]
+        public FarmIrrigation Irrigation { get; private set; }
+
         [JsonProperty("bulkFieldsEnabled")]
         public bool BulkFieldsEnabled { get; private set; }
 
@@ -71,6 +74,13 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("townOrders")]
         public FarmTownOrders TownOrders { get; private set; }
+    }
+
+    public sealed class FarmIrrigation
+    {
+        [JsonProperty("starter")] public bool Starter { get; private set; }
+        [JsonProperty("expansion")] public bool Expansion { get; private set; }
+        [JsonProperty("price")] public int Price { get; private set; }
     }
 
     public sealed class FarmReturnSummary
@@ -247,6 +257,12 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FarmInventory
     {
+        internal static readonly string[] CropCodes =
+            { "wheat", "corn", "rice", "vegetables", "potato", "barley", "soybean", "cotton", "sugarcane", "fruit" };
+
+        [JsonExtensionData]
+        private System.Collections.Generic.IDictionary<string, JToken> extraStock;
+
         [JsonProperty("wheat", Required = Required.Always)]
         public int Wheat { get; private set; }
 
@@ -275,7 +291,8 @@ namespace FarmLand.Empire.Networking
             "wheat" => Wheat,
             "corn" => Corn ?? 0,
             "rice" => Rice ?? 0,
-            _ => 0,
+            _ => extraStock != null && extraStock.TryGetValue(crop, out var amount) && amount.Type == JTokenType.Integer
+                ? amount.Value<int>() : 0,
         };
     }
 
@@ -283,6 +300,9 @@ namespace FarmLand.Empire.Networking
     {
         [JsonProperty("crop")]
         public string Crop { get; private set; } = "wheat";
+
+        [JsonProperty("rotated")]
+        public bool Rotated { get; private set; }
 
         [JsonProperty("queuedCrop")]
         public string QueuedCrop { get; private set; }
@@ -341,7 +361,7 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand Plant(int revision, string crop = null, bool expansion = false)
         {
-            if (crop != null && crop != "wheat" && crop != "corn" && crop != "rice")
+            if (crop != null && Array.IndexOf(FarmInventory.CropCodes, crop) < 0)
                 throw new ArgumentOutOfRangeException(nameof(crop));
 
             return new FarmCommand("plant", revision, crop, expansion ? "expansion" : null);
@@ -355,6 +375,9 @@ namespace FarmLand.Empire.Networking
         public static FarmCommand SetCropQueue(int revision, string crop, bool expansion) =>
             new FarmCommand(crop == null ? "clear_crop_queue" : "queue_crop", revision,
                 crop, plotId: expansion ? "expansion" : null);
+
+        public static FarmCommand InstallIrrigation(int revision, bool expansion) =>
+            new FarmCommand("install_irrigation", revision, plotId: expansion ? "expansion" : null);
 
         public static FarmCommand TendCrop(int revision, bool water, bool expansion) =>
             new FarmCommand(water ? "water" : "fertilize", revision, plotId: expansion ? "expansion" : null);
@@ -435,7 +458,7 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand Sell(int revision, string crop)
         {
-            if (crop != "wheat" && crop != "corn" && crop != "rice")
+            if (Array.IndexOf(FarmInventory.CropCodes, crop) < 0)
                 throw new ArgumentOutOfRangeException(nameof(crop));
 
             return new FarmCommand("sell", revision, crop);
