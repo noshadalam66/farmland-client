@@ -524,3 +524,8 @@ tracked product. A connected client refreshes when an observed lot expires.
 
 The settlement panel shows city construction prerequisites, apartment
 move-in blockers, and the new safety and retail coverage.
+
+Choose a construction site in the settlement panel before building city
+facilities. The bridge unlocks east district choices. The panel lists
+occupied sites and the weekly operating budget. Funding services can
+release apartments whose other move-in requirements are met.

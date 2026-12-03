@@ -6,6 +6,10 @@ namespace FarmLand.Empire.Networking
 {
     public sealed class FarmTown
     {
+        [JsonProperty("sites")] public TownSite[] Sites { get; private set; }
+        [JsonProperty("budget")] public CityBudget Budget { get; private set; }
+        [JsonProperty("waitingForCityBudget")] public bool WaitingForCityBudget { get; private set; }
+
         [JsonProperty("buildings", Required = Required.Always)]
         public TownBuilding[] Buildings { get; private set; }
 
@@ -40,6 +44,23 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("wellbeing")]
         public int? Wellbeing { get; private set; }
+    }
+
+    public sealed class TownSite
+    {
+        [JsonProperty("site")] public string Site { get; private set; }
+        [JsonProperty("zone")] public string Zone { get; private set; }
+        [JsonProperty("district")] public string District { get; private set; }
+        [JsonProperty("connected")] public bool Connected { get; private set; }
+        [JsonProperty("occupiedBy")] public string OccupiedBy { get; private set; }
+        [JsonProperty("bridgeOnly")] public bool BridgeOnly { get; private set; }
+    }
+
+    public sealed class CityBudget
+    {
+        [JsonProperty("period")] public string Period { get; private set; }
+        [JsonProperty("paid")] public bool Paid { get; private set; }
+        [JsonProperty("due")] public int Due { get; private set; }
     }
 
     public sealed class TownCohorts
@@ -89,6 +110,7 @@ namespace FarmLand.Empire.Networking
     public sealed class TownBuildingOption
     {
         [JsonProperty("zone")] public string Zone { get; private set; }
+        [JsonProperty("requiresSite")] public bool RequiresSite { get; private set; }
         [JsonProperty("minimumResidents")] public int MinimumResidents { get; private set; }
         [JsonProperty("price", Required = Required.Always)]
         public int Price { get; private set; }
