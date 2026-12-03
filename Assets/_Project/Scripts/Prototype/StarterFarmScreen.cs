@@ -1133,6 +1133,8 @@ namespace FarmLand.Empire.Prototype
                 "town_requires_utilities" => "Add enough water, power, and wastewater capacity for more homes.",
                 "town_requires_clinic" => "Build a clinic before adding a hospital.",
                 "town_requires_cottage" => "Build a cottage before adding this building.",
+                "town_requires_building" => "Build the required settlement facility first.",
+                "town_requires_residents" => "The settlement needs more residents for this building.",
                 "town_building_limit" => "This building type has reached its limit.",
                 "town_order_expired" => "The order date changed. The latest offers are shown.",
                 "town_order_locked" => "More residents are needed for this order.",

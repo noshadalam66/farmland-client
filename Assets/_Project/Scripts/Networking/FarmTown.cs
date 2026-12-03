@@ -21,6 +21,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("waitingHousingCapacity")]
         public int WaitingHousingCapacity { get; private set; }
 
+        [JsonProperty("missingCityServices")] public string[] MissingCityServices { get; private set; }
+
         [JsonProperty("missingMoveInServices")]
         public string[] MissingMoveInServices { get; private set; }
 
@@ -44,6 +46,8 @@ namespace FarmLand.Empire.Networking
     {
         [JsonProperty("cottage")]
         public int Cottage { get; private set; }
+
+        [JsonProperty("apartment")] public int Apartment { get; private set; }
 
         [JsonProperty("rowhouse")]
         public int Rowhouse { get; private set; }
@@ -69,6 +73,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("recreation")]
         public int? Recreation { get; private set; }
 
+        [JsonProperty("safety")] public int? Safety { get; private set; }
+        [JsonProperty("retail")] public int? Retail { get; private set; }
+
         [JsonProperty("health", Required = Required.Always)]
         public int Health { get; private set; }
     }
@@ -81,6 +88,8 @@ namespace FarmLand.Empire.Networking
 
     public sealed class TownBuildingOption
     {
+        [JsonProperty("zone")] public string Zone { get; private set; }
+        [JsonProperty("minimumResidents")] public int MinimumResidents { get; private set; }
         [JsonProperty("price", Required = Required.Always)]
         public int Price { get; private set; }
 

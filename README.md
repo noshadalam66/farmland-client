@@ -521,3 +521,6 @@ selling a crop updates the totals and quoted price when demand changes.
 Daily trade contracts show retail, wholesale and export channels and their
 unlock requirements. The Factories panel shows the next expiry for each
 tracked product. A connected client refreshes when an observed lot expires.
+
+The settlement panel shows city construction prerequisites, apartment
+move-in blockers, and the new safety and retail coverage.
