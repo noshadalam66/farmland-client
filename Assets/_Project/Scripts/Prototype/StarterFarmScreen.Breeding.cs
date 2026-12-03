@@ -85,8 +85,9 @@ namespace FarmLand.Empire.Prototype
 
             if (AnimalMaturityRemaining(first, elapsed) > 0 || AnimalMaturityRemaining(second, elapsed) > 0)
                 return "Both animals must mature.";
-            if ((first.Health ?? 80) < 50 || (second.Health ?? 80) < 50)
-                return "Both animals need at least 50% health to breed.";
+            if ((first.Health ?? 80) + (first.Traits?.Temperament ?? 0) * 2 < 50 ||
+                (second.Health ?? 80) + (second.Traits?.Temperament ?? 0) * 2 < 50)
+                return "Both animals need better breeding condition.";
             if (animalAncestry[first.AnimalId].Overlaps(animalAncestry[second.AnimalId]))
                 return "Choose animals without shared ancestry.";
             if (AvailableHousing(livestock, first.Species) <= 0) return "This species needs a free shelter space.";

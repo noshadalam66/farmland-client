@@ -499,3 +499,8 @@ feed with corn, barley and soybean. Check that chicken and duck production
 updates while the game is open and after signing in from a second platform.
 Verify that breeding reserves shelter capacity and the family tree displays
 recorded dates and parents after a hatch.
+
+Verify that a mature, idle animal shows processing yield after building
+the processor. Confirm the conversion and check that the animal leaves
+the active herd while remaining visible in recent pedigree records.
+Check the meat sale and the inherited traits on a new offspring's card.
