@@ -13,6 +13,11 @@ namespace FarmLand.Empire.Prototype
         private Button sellMilk;
         private Button sellEggs;
         private Button sellWool;
+        private Button sellMeat;
+        private Button buildMeatProcessor;
+        private Button cancelProcessing;
+        private Guid? pendingProcessing;
+        private FarmAnimal[] pedigreeAnimals;
         private Button buildHatchery;
         private Button mixPoultryFeed;
         private double nextPoultryRefresh;
@@ -23,8 +28,8 @@ namespace FarmLand.Empire.Prototype
         private DropdownField pedigreeAnimal;
         private VisualElement pedigreeTree;
         private readonly Dictionary<string, Button> animalPurchases = new Dictionary<string, Button>();
-        private readonly List<(FarmAnimal Animal, Label Status, Button Action, Button Water, Button Treat)> animalRows =
-            new List<(FarmAnimal, Label, Button, Button, Button)>();
+        private readonly List<(FarmAnimal Animal, Label Status, Button Action, Button Water, Button Treat, Button Process)> animalRows =
+            new List<(FarmAnimal, Label, Button, Button, Button, Button)>();
 
         private void BuildLivestockPanel()
         {
@@ -38,6 +43,13 @@ namespace FarmLand.Empire.Prototype
             livestockPanel.Add(sellEggs);
             sellWool = new Button(() => SellAnimalProduct("wool"));
             livestockPanel.Add(sellWool);
+            sellMeat = new Button(() => SellAnimalProduct("meat"));
+            buildMeatProcessor = new Button(BuildMeatProcessor);
+            cancelProcessing = new Button(() => pendingProcessing = null) { text = "Cancel processing" };
+            livestockPanel.Add(sellMeat);
+            livestockPanel.Add(buildMeatProcessor);
+            livestockPanel.Add(cancelProcessing);
+            pendingProcessing = null;
             buildHatchery = new Button(() => RunHatcheryCommand(false));
             mixPoultryFeed = new Button(() => RunHatcheryCommand(true));
             livestockPanel.Add(buildHatchery);
@@ -80,6 +92,17 @@ namespace FarmLand.Empire.Prototype
             RenderAnimalSale(sellMilk, "milk", canAct);
             RenderAnimalSale(sellEggs, "eggs", canAct);
             RenderAnimalSale(sellWool, "wool", canAct);
+            if (AnimalStock("meat") > 0) livestockSummary.text += $" · Meat: {AnimalStock("meat")}";
+            RenderAnimalSale(sellMeat, "meat", canAct && livestock.Processor?.Owned == true);
+            FarmMeatProcessor processor = livestock.Processor;
+            buildMeatProcessor.style.display = processor != null && !processor.Owned && farm.Expansion?.Owned == true
+                ? DisplayStyle.Flex : DisplayStyle.None;
+            if (processor != null)
+            {
+                buildMeatProcessor.text = $"Build meat processor · {processor.Price} coins";
+                buildMeatProcessor.SetEnabled(canAct && farm.Wallet.Coins >= processor.Price);
+            }
+            cancelProcessing.style.display = pendingProcessing.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
             if (AnimalSalePrice("wool") > 0) livestockSummary.text += $" · Wool: {AnimalStock("wool")}";
             RenderHatchery(livestock.Hatchery, canAct);
             foreach (var entry in animalPurchases)
@@ -120,8 +143,18 @@ namespace FarmLand.Empire.Prototype
                 row.Water.SetEnabled(canAct);
                 row.Action.style.display = canProduce ? DisplayStyle.Flex : DisplayStyle.None;
                 int feedCost = AnimalFeedCost(row.Animal.Species);
-                row.Action.text = fed ? $"Collect {feedCost + (row.Animal.Watered && health >= 50 ? 1 : 0)}" : $"Feed · {feedCost} wheat";
+                int bonus = (row.Animal.Watered && health >= 50 ? 1 : 0) + ((row.Animal.Traits?.Yield ?? 0) >= 3 ? 1 : 0);
+                row.Action.text = fed ? $"Collect {feedCost + bonus}" : $"Feed · {feedCost} wheat";
                 row.Action.SetEnabled(canAct && (fed ? remaining <= 0 : maturity <= 0 && farm.Inventory.Wheat >= feedCost));
+                bool canProcess = CanProcessAnimal(livestock, row.Animal);
+                row.Process.style.display = canProcess ? DisplayStyle.Flex : DisplayStyle.None;
+                if (canProcess)
+                {
+                    int units = processor.Yields[row.Animal.Species];
+                    row.Process.text = pendingProcessing == row.Animal.AnimalId
+                        ? $"Confirm removal from herd · {units} meat" : $"Process animal · {units} meat";
+                    row.Process.SetEnabled(canAct);
+                }
             }
         }
 
@@ -129,22 +162,27 @@ namespace FarmLand.Empire.Prototype
         {
             Guid? previousFirst = AnimalAt(displayedAnimals, firstParent.index)?.AnimalId;
             Guid? previousSecond = AnimalAt(displayedAnimals, secondParent.index)?.AnimalId;
-            Guid? selectedAnimal = AnimalAt(displayedAnimals, pedigreeAnimal.index)?.AnimalId;
+            Guid? selectedAnimal = AnimalAt(pedigreeAnimals, pedigreeAnimal.index)?.AnimalId;
             displayedAnimals = animals;
             animalAncestry.Clear();
             var roster = new Dictionary<Guid, FarmAnimal>();
-            foreach (FarmAnimal animal in animals) roster.Add(animal.AnimalId, animal);
+            var familyRecords = new List<FarmAnimal>(animals);
+            if (farm.Livestock.ProcessedAnimals != null) familyRecords.AddRange(farm.Livestock.ProcessedAnimals);
+            pedigreeAnimals = familyRecords.ToArray();
+            foreach (FarmAnimal animal in pedigreeAnimals) roster.Add(animal.AnimalId, animal);
+            if (pendingProcessing.HasValue && !Array.Exists(animals, animal => animal.AnimalId == pendingProcessing))
+                pendingProcessing = null;
             foreach (FarmAnimal animal in animals)
             {
                 var ancestors = new HashSet<Guid>();
                 RecordAncestors(animal.AnimalId, roster, ancestors);
                 animalAncestry.Add(animal.AnimalId, ancestors);
             }
-            pedigreeAnimal.choices = new List<string>(Array.ConvertAll(animals, AnimalLabel));
-            int selectedIndex = Array.FindIndex(animals, animal => animal.AnimalId == selectedAnimal);
-            pedigreeAnimal.SetValueWithoutNotify(animals.Length == 0
+            pedigreeAnimal.choices = new List<string>(Array.ConvertAll(pedigreeAnimals, animal => AnimalLabel(animal) + (animal.ProcessedAt.HasValue ? " · Processed" : "")));
+            int selectedIndex = Array.FindIndex(pedigreeAnimals, animal => animal.AnimalId == selectedAnimal);
+            pedigreeAnimal.SetValueWithoutNotify(pedigreeAnimals.Length == 0
                 ? null : pedigreeAnimal.choices[Math.Max(0, selectedIndex)]);
-            pedigreePanel.style.display = animals.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            pedigreePanel.style.display = pedigreeAnimals.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             RenderPedigree();
             SetParentChoices(animals, previousFirst, previousSecond);
             animalList.Clear();
@@ -160,18 +198,20 @@ namespace FarmLand.Empire.Prototype
                 animalList.Add(water);
                 var treat = new Button(() => TreatAnimal(animal));
                 animalList.Add(treat);
-                animalRows.Add((animal, state, action, water, treat));
+                var process = new Button(() => ProcessAnimal(animal));
+                animalList.Add(process);
+                animalRows.Add((animal, state, action, water, treat, process));
             }
         }
 
         private void RenderPedigree()
         {
             pedigreeTree.Clear();
-            FarmAnimal selected = AnimalAt(displayedAnimals, pedigreeAnimal.index);
+            FarmAnimal selected = AnimalAt(pedigreeAnimals, pedigreeAnimal.index);
             if (selected == null) return;
 
             var roster = new Dictionary<Guid, FarmAnimal>();
-            foreach (FarmAnimal animal in displayedAnimals) roster.Add(animal.AnimalId, animal);
+            foreach (FarmAnimal animal in pedigreeAnimals) roster.Add(animal.AnimalId, animal);
 
             if (selected.BornAt.HasValue) pedigreeTree.Add(new Label($"Born {selected.BornAt.Value:yyyy-MM-dd} UTC"));
             if (selected.PurchasePrice.HasValue && selected.PurchasePrice.Value > 0)
@@ -179,8 +219,14 @@ namespace FarmLand.Empire.Prototype
             pedigreeTree.Add(new Label($"Products collected · {selected.ProducedUnits}"));
             if (selected.ProductionTrait > 0)
                 pedigreeTree.Add(new Label($"Inherited trait · {selected.ProductionTrait * 2.5:0.#}% shorter production cycle"));
+            if (selected.Traits != null)
+            {
+                AnimalTraits traits = selected.Traits;
+                pedigreeTree.Add(new Label($"Inherited traits · Yield {traits.Yield}/4 · Growth {traits.Growth}/4"));
+                pedigreeTree.Add(new Label($"Resistance {traits.Resistance}/4 · Temperament {traits.Temperament}/4"));
+            }
             AddPedigreeBranch(pedigreeTree, roster, new HashSet<Guid>(), selected.AnimalId, null);
-            foreach (FarmAnimal animal in displayedAnimals)
+            foreach (FarmAnimal animal in pedigreeAnimals)
             {
                 if (animal.MotherId == selected.AnimalId || animal.FatherId == selected.AnimalId)
                     pedigreeTree.Add(new Label($"Offspring · {AnimalLabel(animal)}"));
@@ -248,7 +294,8 @@ namespace FarmLand.Empire.Prototype
         private void SellAnimalProduct(string product)
         {
             if (busy || reloadRequired || pending != null || AnimalSalePrice(product) <= 0 || AnimalStock(product) <= 0) return;
-            pending = product == "wool" ? FarmCommand.SellWool(farm.Revision)
+            pending = product == "meat" ? FarmCommand.SellMeat(farm.Revision)
+                : product == "wool" ? FarmCommand.SellWool(farm.Revision)
                 : FarmCommand.SellAnimalProduct(farm.Revision, product == "milk");
             StartCoroutine(Run(pending));
         }
@@ -262,6 +309,33 @@ namespace FarmLand.Empire.Prototype
                 return;
 
             pending = FarmCommand.BuyAnimal(farm.Revision, species);
+            StartCoroutine(Run(pending));
+        }
+
+        private void BuildMeatProcessor()
+        {
+            FarmMeatProcessor processor = farm?.Livestock?.Processor;
+            if (busy || reloadRequired || pending != null || processor == null || processor.Owned ||
+                farm.Expansion?.Owned != true || farm.Wallet.Coins < processor.Price) return;
+            pending = FarmCommand.BuildMeatProcessor(farm.Revision);
+            StartCoroutine(Run(pending));
+        }
+
+        private bool CanProcessAnimal(FarmLivestock livestock, FarmAnimal animal) =>
+            livestock?.Processor?.Owned == true && livestock.Processor.Yields?.ContainsKey(animal.Species) == true &&
+            !animal.ProductReadyAt.HasValue && AnimalMaturityRemaining(animal, FarmElapsedSeconds) <= 0 &&
+            livestock.Breeding?.MotherId != animal.AnimalId && livestock.Breeding?.FatherId != animal.AnimalId;
+
+        private void ProcessAnimal(FarmAnimal animal)
+        {
+            if (busy || reloadRequired || pending != null || !CanProcessAnimal(farm?.Livestock, animal)) return;
+            if (pendingProcessing != animal.AnimalId)
+            {
+                pendingProcessing = animal.AnimalId;
+                return;
+            }
+            pendingProcessing = null;
+            pending = FarmCommand.ProcessAnimal(farm.Revision, animal.AnimalId);
             StartCoroutine(Run(pending));
         }
 

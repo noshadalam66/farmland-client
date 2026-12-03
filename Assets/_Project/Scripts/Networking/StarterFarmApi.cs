@@ -196,6 +196,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("capacity", Required = Required.Always)]
         public int Capacity { get; private set; }
 
+        [JsonProperty("processedAnimals")] public FarmAnimal[] ProcessedAnimals { get; private set; }
+        [JsonProperty("processor")] public FarmMeatProcessor Processor { get; private set; }
+
         [JsonProperty("housing")]
         public System.Collections.Generic.Dictionary<string, AnimalHousing> Housing { get; private set; }
 
@@ -210,6 +213,21 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("breeding")]
         public FarmBreeding Breeding { get; private set; }
+    }
+
+    public sealed class FarmMeatProcessor
+    {
+        [JsonProperty("owned")] public bool Owned { get; private set; }
+        [JsonProperty("price")] public int Price { get; private set; }
+        [JsonProperty("yields")] public System.Collections.Generic.Dictionary<string, int> Yields { get; private set; }
+    }
+
+    public sealed class AnimalTraits
+    {
+        [JsonProperty("yield")] public int Yield { get; private set; }
+        [JsonProperty("growth")] public int Growth { get; private set; }
+        [JsonProperty("resistance")] public int Resistance { get; private set; }
+        [JsonProperty("temperament")] public int Temperament { get; private set; }
     }
 
     public sealed class AnimalHousing
@@ -258,6 +276,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("bornAt")] public DateTimeOffset? BornAt { get; private set; }
         [JsonProperty("purchasePrice")] public int? PurchasePrice { get; private set; }
         [JsonProperty("automatedCycle")] public bool AutomatedCycle { get; private set; }
+
+        [JsonProperty("processedAt")] public DateTimeOffset? ProcessedAt { get; private set; }
+        [JsonProperty("traits")] public AnimalTraits Traits { get; private set; }
 
         [JsonProperty("producedUnits")]
         public int ProducedUnits { get; private set; }
@@ -536,6 +557,11 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand BuildHatchery(int revision) => new FarmCommand("build_hatchery", revision);
         public static FarmCommand QueuePoultryFeed(int revision) => new FarmCommand("queue_poultry_feed", revision);
+
+        public static FarmCommand BuildMeatProcessor(int revision) => new FarmCommand("build_meat_processor", revision);
+        public static FarmCommand ProcessAnimal(int revision, Guid animalId) =>
+            new FarmCommand("process_animal", revision, animalId: animalId);
+        public static FarmCommand SellMeat(int revision) => new FarmCommand("sell_meat", revision);
 
         public static FarmCommand SellWool(int revision) => new FarmCommand("sell_wool", revision);
         public static FarmCommand SellFlour(int revision) => new FarmCommand("sell_flour", revision);
