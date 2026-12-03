@@ -10,6 +10,7 @@ namespace FarmLand.Empire.Prototype
     {
         private Foldout industryPanel;
         private FarmIndustry displayedIndustry;
+        private double nextFreshnessRefresh;
         private readonly HashSet<string> openFactories = new();
         private readonly List<(Label label, FactoryBatch batch)> industryTimers = new();
         private readonly List<(Button button, Func<bool> available)> industryButtons = new();
@@ -38,6 +39,19 @@ namespace FarmLand.Empire.Prototype
             }
             foreach (var entry in industryButtons)
                 entry.button.SetEnabled(canAct && entry.available());
+        }
+
+        private void RefreshFactoryFreshness()
+        {
+            var freshness = farm?.Industry?.Freshness;
+            if (session?.SignedIn != true || busy || reloadRequired || pending != null ||
+                freshness == null || freshness.Count == 0) return;
+
+            double realtime = UnityEngine.Time.realtimeSinceStartupAsDouble;
+            if (realtime < nextFreshnessRefresh || !freshness.Values.Any(expiry =>
+                (expiry - farm.ServerTime).TotalSeconds <= FarmElapsedSeconds)) return;
+            nextFreshnessRefresh = realtime + 15;
+            StartCoroutine(Run(null));
         }
 
         private void BuildIndustryRows(FarmIndustry industry)
@@ -125,6 +139,8 @@ namespace FarmLand.Empire.Prototype
             foreach (var item in industry.Stock)
             {
                 if (!industry.Prices.TryGetValue(item.Key, out int price)) continue;
+                if (industry.Freshness != null && industry.Freshness.TryGetValue(item.Key, out DateTimeOffset expiry))
+                    industryPanel.Add(new Label($"{ProductName(item.Key)} · Next lot expires {expiry.UtcDateTime:MMM d HH:mm} UTC"));
                 AddIndustryButton(industryPanel, $"Sell {ProductName(item.Key)} ({item.Value}) · {price} coins",
                     "sell_factory_product", item.Key, () => item.Value > 0);
             }

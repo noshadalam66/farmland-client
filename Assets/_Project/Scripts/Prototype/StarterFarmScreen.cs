@@ -142,6 +142,7 @@ namespace FarmLand.Empire.Prototype
             RefreshExpiredTownOrders();
             RefreshFieldCondition();
             RefreshPoultryAutomation();
+            RefreshFactoryFreshness();
             RefreshTownOnArrival();
             CheckPilotMap();
             PollWorldGeneration();
@@ -552,7 +553,8 @@ namespace FarmLand.Empire.Prototype
             {
                 string details = $"Seven-day period · {finance.PeriodStart} to {finance.PeriodEnd} UTC\n" +
                     $"Revenue {finance.Revenue:N0} · Expenses {finance.Expenses:N0} · Refunds {finance.Refunds:N0}\n" +
-                    $"Net cash flow {finance.CashFlow:N0} coins\nEstimated stock value {finance.InventoryValue:N0} coins";
+                    $"Net cash flow {finance.CashFlow:N0} coins\nEstimated stock value {finance.InventoryValue:N0} coins\n" +
+                    $"Open contracts {finance.OpenContracts} · {finance.OpenContractValue:N0} coins";
                 if (financeDetails.text != details) financeDetails.text = details;
             }
             wallet.text = $"Coins: {farm.Wallet.Coins}";

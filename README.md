@@ -517,3 +517,7 @@ from the feed mill through the hatchery controls.
 Open Farm finances from the market to see the last seven UTC days' revenue,
 expenses, refunds, cash flow and estimated inventory value. Check that
 selling a crop updates the totals and quoted price when demand changes.
+
+Daily trade contracts show retail, wholesale and export channels and their
+unlock requirements. The Factories panel shows the next expiry for each
+tracked product. A connected client refreshes when an observed lot expires.

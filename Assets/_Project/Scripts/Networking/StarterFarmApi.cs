@@ -200,6 +200,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("netProfit")] public long NetProfit { get; private set; }
         [JsonProperty("cashFlow")] public long CashFlow { get; private set; }
         [JsonProperty("inventoryValue")] public long InventoryValue { get; private set; }
+        [JsonProperty("openContracts")] public int OpenContracts { get; private set; }
+        [JsonProperty("openContractValue")] public long OpenContractValue { get; private set; }
     }
 
     public sealed class FarmIndustry
@@ -214,6 +216,7 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("wearLimit")] public int WearLimit { get; private set; }
         [JsonProperty("meatProcessorOwned")] public bool MeatProcessorOwned { get; private set; }
         [JsonProperty("batches")] public FactoryBatch[] Batches { get; private set; }
+        [JsonProperty("freshness")] public System.Collections.Generic.Dictionary<string, DateTimeOffset> Freshness { get; private set; }
         [JsonProperty("stock")] public System.Collections.Generic.Dictionary<string, int> Stock { get; private set; }
         [JsonProperty("factories")] public System.Collections.Generic.Dictionary<string, FactoryOffer> Factories { get; private set; }
         [JsonProperty("recipes")] public System.Collections.Generic.Dictionary<string, FactoryRecipe> Recipes { get; private set; }

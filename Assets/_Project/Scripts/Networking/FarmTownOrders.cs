@@ -13,6 +13,10 @@ namespace FarmLand.Empire.Networking
 
     public sealed class TownOrderOffer
     {
+        [JsonProperty("channel")] public string Channel { get; private set; }
+        [JsonProperty("source")] public string Source { get; private set; }
+        [JsonProperty("lockedReason")] public string LockedReason { get; private set; }
+
         [JsonProperty("key", Required = Required.Always)]
         public string Key { get; private set; }
 
