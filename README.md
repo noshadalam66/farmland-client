@@ -490,3 +490,12 @@ one field to the other. Confirm a bulk command applies to both fields.
 Check the market lists the server's quoted price for the next crop unit.
 Sell a high-grade harvest and confirm the quoted premium is credited once.
 Existing, ungraded inventory sells at the base price.
+
+### Phase 11 livestock acceptance
+
+Verify that the livestock panel shows shelter availability, wool stock and
+animal health. Build a hatchery after purchasing the farm expansion and mix
+feed with corn, barley and soybean. Check that chicken and duck production
+updates while the game is open and after signing in from a second platform.
+Verify that breeding reserves shelter capacity and the family tree displays
+recorded dates and parents after a hatch.

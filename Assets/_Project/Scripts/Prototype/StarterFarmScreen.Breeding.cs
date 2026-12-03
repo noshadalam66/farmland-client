@@ -89,6 +89,8 @@ namespace FarmLand.Empire.Prototype
                 return "Both animals need at least 50% health to breed.";
             if (animalAncestry[first.AnimalId].Overlaps(animalAncestry[second.AnimalId]))
                 return "Choose animals without shared ancestry.";
+            if (AvailableHousing(livestock, first.Species) <= 0) return "This species needs a free shelter space.";
+            if (first.Species == "duck" && livestock.Hatchery?.Owned != true) return "Build a hatchery to incubate duck eggs.";
             if (UsesHatchery(first.Species) && farm.Inventory.Eggs.GetValueOrDefault() < 1)
                 return "Collect an egg to start incubation.";
             return null;
