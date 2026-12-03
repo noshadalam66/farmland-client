@@ -80,6 +80,10 @@ namespace FarmLand.Empire.Prototype
         private VisualElement marketPanel;
         private Foldout financePanel;
         private Label financeDetails;
+        private Foldout progressionPanel;
+        private Label progressionRank;
+        private Label progressionDetails;
+        private FarmProgression displayedProgression;
         private Label wallet;
         private Label farmHint;
         private Toggle showFarmGuide;
@@ -312,6 +316,13 @@ namespace FarmLand.Empire.Prototype
             showFarmGuide = new Toggle { text = "Show farming guide", value = true };
             controls.Add(showFarmGuide);
             BuildLivestockPanel();
+            progressionPanel = new Foldout { text = "Farm progression", value = false };
+            progressionRank = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            progressionDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            progressionPanel.Add(progressionRank);
+            progressionPanel.Add(progressionDetails);
+            controls.Add(progressionPanel);
+            displayedProgression = null;
             BuildMillPanel();
             BuildBakeryPanel();
             BuildIndustryPanel();
@@ -539,6 +550,7 @@ namespace FarmLand.Empire.Prototype
             refresh.SetEnabled(!busy && pending == null);
             requestTerrain?.SetEnabled(!busy && !reloadRequired && pending == null);
             RenderLivestock();
+            RenderProgression();
             RenderMill();
             RenderBakery();
             RenderIndustry();
@@ -566,6 +578,20 @@ namespace FarmLand.Empire.Prototype
                 entry.Value.SetEnabled(!busy && !reloadRequired && pending == null &&
                     price > 0 && farm.Inventory.Count(entry.Key) > 0);
             }
+        }
+
+        private void RenderProgression()
+        {
+            FarmProgression progression = farm?.Progression;
+            progressionPanel.style.display = progression != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (progression == null || ReferenceEquals(progression, displayedProgression)) return;
+            displayedProgression = progression;
+            string xp = progression.NextLevelAt.HasValue
+                ? $"{progression.XP:N0}/{progression.NextLevelAt.Value:N0} XP"
+                : $"{progression.XP:N0} XP";
+            progressionRank.text = $"Level {progression.Level} · {progression.Title} · {xp}";
+            progressionDetails.text = string.Join("\n", Array.ConvertAll(progression.Achievements ?? Array.Empty<FarmAchievement>(),
+                achievement => $"{achievement.Name} · {(achievement.Completed ? "Complete" : $"{achievement.Progress}/{achievement.Target}")}"));
         }
 
         private void RefreshFieldCondition()

@@ -529,3 +529,6 @@ Choose a construction site in the settlement panel before building city
 facilities. The bridge unlocks east district choices. The panel lists
 occupied sites and the weekly operating budget. Funding services can
 release apartments whose other move-in requirements are met.
+
+The Farm progression panel displays the server rank, XP and achievement
+progress. Check the same account on two platforms after a harvest.
