@@ -19,7 +19,7 @@ namespace FarmLand.Empire.Prototype
 
         private void BuildTownOrdersPanel()
         {
-            townOrdersPanel = new Foldout { text = "Daily supply orders", value = false };
+            townOrdersPanel = new Foldout { text = "Daily trade contracts", value = false };
             townOrdersDate = new Label();
             townOrderRows = new VisualElement();
             townOrdersPanel.Add(townOrdersDate);
@@ -54,9 +54,11 @@ namespace FarmLand.Empire.Prototype
             foreach (var row in orderButtons)
             {
                 TownOrderOffer offer = row.Offer;
-                string title = $"{offer.Quantity} {offer.Item} · {offer.Reward} coins";
+                string channel = offer.Channel == "export" ? "Export" :
+                    offer.Channel == "wholesale" ? "Wholesale" : "Town retail";
+                string title = $"{channel} · {offer.Quantity} {offer.Item.Replace('_', ' ')} · {offer.Reward} coins";
                 row.Button.text = offer.Fulfilled ? $"{title} · Filled"
-                    : offer.Unlocked ? title : $"{title} · Needs {offer.MinimumResidents} residents";
+                    : offer.Unlocked ? title : $"{title} · {offer.LockedReason ?? $"Needs {offer.MinimumResidents} residents"}";
                 row.Button.SetEnabled(CanFulfilOrder(offer));
             }
         }
@@ -84,6 +86,9 @@ namespace FarmLand.Empire.Prototype
         {
             if (busy || reloadRequired || pending != null || farm?.TownOrders == null ||
                 TownOrderDayEnded() || !offer.Unlocked || offer.Fulfilled || offer.Quantity <= 0) return false;
+            if (offer.Source == "factory")
+                return farm.Industry?.Stock != null &&
+                    farm.Industry.Stock.TryGetValue(offer.Item, out int quantity) && quantity >= offer.Quantity;
             int stock = offer.Item switch
             {
                 "wheat" => farm.Inventory.Wheat,

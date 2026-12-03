@@ -15,6 +15,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("farmName", Required = Required.Always)]
         public string FarmName { get; private set; }
 
+        [JsonProperty("finance")] public FarmFinance Finance { get; private set; }
+
         [JsonProperty("industry")] public FarmIndustry Industry { get; private set; }
 
         [JsonProperty("revision", Required = Required.Always)]
@@ -188,6 +190,20 @@ namespace FarmLand.Empire.Networking
         public int FlourPrice { get; private set; }
     }
 
+    public sealed class FarmFinance
+    {
+        [JsonProperty("periodStart")] public string PeriodStart { get; private set; }
+        [JsonProperty("periodEnd")] public string PeriodEnd { get; private set; }
+        [JsonProperty("revenue")] public long Revenue { get; private set; }
+        [JsonProperty("expenses")] public long Expenses { get; private set; }
+        [JsonProperty("refunds")] public long Refunds { get; private set; }
+        [JsonProperty("netProfit")] public long NetProfit { get; private set; }
+        [JsonProperty("cashFlow")] public long CashFlow { get; private set; }
+        [JsonProperty("inventoryValue")] public long InventoryValue { get; private set; }
+        [JsonProperty("openContracts")] public int OpenContracts { get; private set; }
+        [JsonProperty("openContractValue")] public long OpenContractValue { get; private set; }
+    }
+
     public sealed class FarmIndustry
     {
         [JsonProperty("owned")] public string[] Owned { get; private set; }
@@ -200,6 +216,7 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("wearLimit")] public int WearLimit { get; private set; }
         [JsonProperty("meatProcessorOwned")] public bool MeatProcessorOwned { get; private set; }
         [JsonProperty("batches")] public FactoryBatch[] Batches { get; private set; }
+        [JsonProperty("freshness")] public System.Collections.Generic.Dictionary<string, DateTimeOffset> Freshness { get; private set; }
         [JsonProperty("stock")] public System.Collections.Generic.Dictionary<string, int> Stock { get; private set; }
         [JsonProperty("factories")] public System.Collections.Generic.Dictionary<string, FactoryOffer> Factories { get; private set; }
         [JsonProperty("recipes")] public System.Collections.Generic.Dictionary<string, FactoryRecipe> Recipes { get; private set; }
