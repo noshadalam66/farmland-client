@@ -513,3 +513,7 @@ Factory controls also show service prerequisites, maintenance and upgrade
 prices. A tier-two factory displays its larger queue and shorter durations.
 Use textile output as the input to clothing, and load prepared feed
 from the feed mill through the hatchery controls.
+
+Open Farm finances from the market to see the last seven UTC days' revenue,
+expenses, refunds, cash flow and estimated inventory value. Check that
+selling a crop updates the totals and quoted price when demand changes.

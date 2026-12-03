@@ -15,6 +15,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("farmName", Required = Required.Always)]
         public string FarmName { get; private set; }
 
+        [JsonProperty("finance")] public FarmFinance Finance { get; private set; }
+
         [JsonProperty("industry")] public FarmIndustry Industry { get; private set; }
 
         [JsonProperty("revision", Required = Required.Always)]
@@ -186,6 +188,18 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("flourPrice", Required = Required.Always)]
         public int FlourPrice { get; private set; }
+    }
+
+    public sealed class FarmFinance
+    {
+        [JsonProperty("periodStart")] public string PeriodStart { get; private set; }
+        [JsonProperty("periodEnd")] public string PeriodEnd { get; private set; }
+        [JsonProperty("revenue")] public long Revenue { get; private set; }
+        [JsonProperty("expenses")] public long Expenses { get; private set; }
+        [JsonProperty("refunds")] public long Refunds { get; private set; }
+        [JsonProperty("netProfit")] public long NetProfit { get; private set; }
+        [JsonProperty("cashFlow")] public long CashFlow { get; private set; }
+        [JsonProperty("inventoryValue")] public long InventoryValue { get; private set; }
     }
 
     public sealed class FarmIndustry

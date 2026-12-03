@@ -78,6 +78,8 @@ namespace FarmLand.Empire.Prototype
         private DropdownField plotSelector;
         private Button purchaseParcel;
         private VisualElement marketPanel;
+        private Foldout financePanel;
+        private Label financeDetails;
         private Label wallet;
         private Label farmHint;
         private Toggle showFarmGuide;
@@ -286,6 +288,11 @@ namespace FarmLand.Empire.Prototype
             controls.Add(marketPanel);
             wallet = new Label();
             marketPanel.Add(wallet);
+            financePanel = new Foldout { text = "Farm finances", value = false };
+            financeDetails = new Label();
+            financeDetails.style.whiteSpace = WhiteSpace.Normal;
+            financePanel.Add(financeDetails);
+            marketPanel.Add(financePanel);
             saleButtons.Clear();
             foreach (string crop in FarmInventory.CropCodes)
             {
@@ -539,6 +546,15 @@ namespace FarmLand.Empire.Prototype
             bool marketAvailable = farm?.Wallet != null && farm.Market != null;
             marketPanel.style.display = marketAvailable ? DisplayStyle.Flex : DisplayStyle.None;
             if (!marketAvailable) return;
+            FarmFinance finance = farm.Finance;
+            financePanel.style.display = finance != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (finance != null)
+            {
+                string details = $"Seven-day period · {finance.PeriodStart} to {finance.PeriodEnd} UTC\n" +
+                    $"Revenue {finance.Revenue:N0} · Expenses {finance.Expenses:N0} · Refunds {finance.Refunds:N0}\n" +
+                    $"Net cash flow {finance.CashFlow:N0} coins\nEstimated stock value {finance.InventoryValue:N0} coins";
+                if (financeDetails.text != details) financeDetails.text = details;
+            }
             wallet.text = $"Coins: {farm.Wallet.Coins}";
             foreach (var entry in saleButtons)
             {
