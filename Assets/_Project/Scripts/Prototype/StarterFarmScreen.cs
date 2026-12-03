@@ -306,6 +306,7 @@ namespace FarmLand.Empire.Prototype
             BuildLivestockPanel();
             BuildMillPanel();
             BuildBakeryPanel();
+            BuildIndustryPanel();
             BuildTownPanel();
             BuildProfilePanel();
             BuildLeaderboardPanel();
@@ -532,6 +533,7 @@ namespace FarmLand.Empire.Prototype
             RenderLivestock();
             RenderMill();
             RenderBakery();
+            RenderIndustry();
             RenderTown();
 
             bool marketAvailable = farm?.Wallet != null && farm.Market != null;
@@ -1013,6 +1015,7 @@ namespace FarmLand.Empire.Prototype
                 if (summary.AnimalProducts > 0) items.Add($"Animals with products ready: {summary.AnimalProducts}");
                 if (summary.Offspring) items.Add("Offspring ready to collect");
                 if (summary.Flour) items.Add("Flour ready to collect");
+                if (summary.FactoryBatches > 0) items.Add($"Factory batches ready: {summary.FactoryBatches}");
                 if (summary.BreadBatches > 0) items.Add($"Bread batches ready: {summary.BreadBatches}");
                 if (summary.TreatablePlots > 0) items.Add($"Growing fields with active pests: {summary.TreatablePlots}");
                 if (summary.OfflineExpenses > 0) items.Add($"Expenses while away: {summary.OfflineExpenses} coins");
@@ -1061,6 +1064,11 @@ namespace FarmLand.Empire.Prototype
                 "parcel_not_owned" => "Buy the parcel before planting there.",
                 "animal_treatment_unneeded" => "This animal does not need treatment.",
                 "animal_housing_full" => "The shelter for this species is full.",
+                "factory_requires_expansion" => "Buy the expansion to build a factory.",
+                "factory_queue_full" => "Collect a factory batch to free a queue slot.",
+                "factory_batch_not_ready" => "The next factory batch is still processing.",
+                "factory_storage_full" => "Sell factory goods to free storage.",
+                "factory_stock_empty" => "That factory product is out of stock.",
                 "processor_owned" => "The farm already has a meat processor.",
                 "processor_required" => "Build a meat processor to use this action.",
                 "animal_processing_busy" => "Finish this animal’s production or breeding cycle first.",

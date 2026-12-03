@@ -15,6 +15,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("farmName", Required = Required.Always)]
         public string FarmName { get; private set; }
 
+        [JsonProperty("industry")] public FarmIndustry Industry { get; private set; }
+
         [JsonProperty("revision", Required = Required.Always)]
         public int Revision { get; private set; }
     }
@@ -99,6 +101,7 @@ namespace FarmLand.Empire.Networking
     {
         [JsonProperty("treatablePlots")] public int TreatablePlots { get; private set; }
         [JsonProperty("offlineExpenses")] public int OfflineExpenses { get; private set; }
+        [JsonProperty("factoryBatches")] public int FactoryBatches { get; private set; }
         [JsonProperty("crops")] public int Crops { get; private set; }
         [JsonProperty("animalProducts")] public int AnimalProducts { get; private set; }
         [JsonProperty("offspring")] public bool Offspring { get; private set; }
@@ -183,6 +186,41 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("flourPrice", Required = Required.Always)]
         public int FlourPrice { get; private set; }
+    }
+
+    public sealed class FarmIndustry
+    {
+        [JsonProperty("owned")] public string[] Owned { get; private set; }
+        [JsonProperty("batches")] public FactoryBatch[] Batches { get; private set; }
+        [JsonProperty("stock")] public System.Collections.Generic.Dictionary<string, int> Stock { get; private set; }
+        [JsonProperty("factories")] public System.Collections.Generic.Dictionary<string, FactoryOffer> Factories { get; private set; }
+        [JsonProperty("recipes")] public System.Collections.Generic.Dictionary<string, FactoryRecipe> Recipes { get; private set; }
+        [JsonProperty("prices")] public System.Collections.Generic.Dictionary<string, int> Prices { get; private set; }
+        [JsonProperty("queueLimit")] public int QueueLimit { get; private set; }
+        [JsonProperty("stockLimit")] public int StockLimit { get; private set; }
+        [JsonProperty("unlocked")] public bool Unlocked { get; private set; }
+    }
+
+    public sealed class FactoryOffer
+    {
+        [JsonProperty("name")] public string Name { get; private set; }
+        [JsonProperty("price")] public int Price { get; private set; }
+    }
+
+    public sealed class FactoryRecipe
+    {
+        [JsonProperty("factory")] public string Factory { get; private set; }
+        [JsonProperty("name")] public string Name { get; private set; }
+        [JsonProperty("inputs")] public System.Collections.Generic.Dictionary<string, int> Inputs { get; private set; }
+        [JsonProperty("outputs")] public System.Collections.Generic.Dictionary<string, int> Outputs { get; private set; }
+        [JsonProperty("seconds")] public int Seconds { get; private set; }
+        [JsonProperty("operatingCost")] public int OperatingCost { get; private set; }
+    }
+
+    public sealed class FactoryBatch
+    {
+        [JsonProperty("factory")] public string Factory { get; private set; }
+        [JsonProperty("readyAt")] public DateTimeOffset ReadyAt { get; private set; }
     }
 
     public sealed class FarmLivestock
@@ -464,7 +502,7 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FarmCommand
     {
-        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null)
+        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null, string industryCode = null)
         {
             if (expectedRevision < 0)
                 throw new ArgumentOutOfRangeException(nameof(expectedRevision));
@@ -479,6 +517,7 @@ namespace FarmLand.Empire.Networking
             OrderKey = orderKey;
             OrderDate = orderDate;
             ParcelCode = parcelCode;
+            IndustryCode = industryCode;
             ExpectedRevision = expectedRevision;
             CommandId = Guid.NewGuid();
         }
@@ -532,6 +571,12 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("parcelCode", NullValueHandling = NullValueHandling.Ignore)]
         public string ParcelCode { get; }
+
+        [JsonProperty("industryCode", NullValueHandling = NullValueHandling.Ignore)]
+        public string IndustryCode { get; }
+
+        public static FarmCommand FactoryAction(int revision, string action, string code) =>
+            new FarmCommand(action, revision, industryCode: code);
 
         public static FarmCommand BuyWorldParcel(int revision, string parcelCode) =>
             new FarmCommand("buy_world_parcel", revision, parcelCode: parcelCode);
