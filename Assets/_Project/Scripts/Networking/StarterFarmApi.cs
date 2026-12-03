@@ -191,6 +191,14 @@ namespace FarmLand.Empire.Networking
     public sealed class FarmIndustry
     {
         [JsonProperty("owned")] public string[] Owned { get; private set; }
+        [JsonProperty("services")] public string[] Services { get; private set; }
+        [JsonProperty("serviceOffers")] public System.Collections.Generic.Dictionary<string, FactoryOffer> ServiceOffers { get; private set; }
+        [JsonProperty("status")] public System.Collections.Generic.Dictionary<string, FactoryStatus> Status { get; private set; }
+        [JsonProperty("inputs")] public System.Collections.Generic.Dictionary<string, int> Inputs { get; private set; }
+        [JsonProperty("maintenancePrice")] public int MaintenancePrice { get; private set; }
+        [JsonProperty("upgradePrice")] public int UpgradePrice { get; private set; }
+        [JsonProperty("wearLimit")] public int WearLimit { get; private set; }
+        [JsonProperty("meatProcessorOwned")] public bool MeatProcessorOwned { get; private set; }
         [JsonProperty("batches")] public FactoryBatch[] Batches { get; private set; }
         [JsonProperty("stock")] public System.Collections.Generic.Dictionary<string, int> Stock { get; private set; }
         [JsonProperty("factories")] public System.Collections.Generic.Dictionary<string, FactoryOffer> Factories { get; private set; }
@@ -201,8 +209,15 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("unlocked")] public bool Unlocked { get; private set; }
     }
 
+    public sealed class FactoryStatus
+    {
+        [JsonProperty("tier")] public int Tier { get; private set; }
+        [JsonProperty("wear")] public int Wear { get; private set; }
+    }
+
     public sealed class FactoryOffer
     {
+        [JsonProperty("requires")] public string[] Requires { get; private set; }
         [JsonProperty("name")] public string Name { get; private set; }
         [JsonProperty("price")] public int Price { get; private set; }
     }
@@ -219,6 +234,7 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FactoryBatch
     {
+        [JsonProperty("quality")] public string Quality { get; private set; }
         [JsonProperty("factory")] public string Factory { get; private set; }
         [JsonProperty("readyAt")] public DateTimeOffset ReadyAt { get; private set; }
     }

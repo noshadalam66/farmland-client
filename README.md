@@ -508,3 +508,8 @@ Check the meat sale and the inherited traits on a new offspring's card.
 The Factories panel shows recipes, ingredients, operating costs, queue
 timers, warehouse capacity and product sale prices. Verify that a queued
 batch and its timer are visible from a second session on the same account.
+
+Factory controls also show service prerequisites, maintenance and upgrade
+prices. A tier-two factory displays its larger queue and shorter durations.
+Use textile output as the input to clothing, and load prepared feed
+from the feed mill through the hatchery controls.

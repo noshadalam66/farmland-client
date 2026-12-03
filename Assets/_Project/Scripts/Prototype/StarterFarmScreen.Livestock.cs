@@ -394,7 +394,9 @@ namespace FarmLand.Empire.Prototype
             if (hatchery == null) return;
             buildHatchery.text = $"Build hatchery · {hatchery.Price} coins";
             buildHatchery.SetEnabled(canAct && farm.Wallet.Coins >= hatchery.Price);
-            mixPoultryFeed.text = $"Mix poultry feed ({hatchery.Feed}/{hatchery.FeedLimit}) · 1 corn, barley and soybean each";
+            if (HasManufacturedFeed())
+                mixPoultryFeed.text = $"Load 2 feed mill rations ({hatchery.Feed}/{hatchery.FeedLimit})";
+            else mixPoultryFeed.text = $"Mix poultry feed ({hatchery.Feed}/{hatchery.FeedLimit}) · 1 corn, barley and soybean each";
             mixPoultryFeed.SetEnabled(canAct && CanMixFeed(hatchery));
         }
 
@@ -421,7 +423,11 @@ namespace FarmLand.Empire.Prototype
 
         private bool CanMixFeed(FarmHatchery hatchery) =>
             hatchery?.Owned == true && hatchery.Feed + 2 <= hatchery.FeedLimit &&
-            farm.Inventory.Count("corn") > 0 && farm.Inventory.Count("barley") > 0 && farm.Inventory.Count("soybean") > 0;
+            (HasManufacturedFeed() || (farm.Inventory.Count("corn") > 0 && farm.Inventory.Count("barley") > 0 &&
+                farm.Inventory.Count("soybean") > 0));
+
+        private bool HasManufacturedFeed() =>
+            farm?.Industry?.Stock != null && farm.Industry.Stock.TryGetValue("animal_feed", out int stock) && stock >= 2;
 
         private void RunHatcheryCommand(bool mix)
         {
