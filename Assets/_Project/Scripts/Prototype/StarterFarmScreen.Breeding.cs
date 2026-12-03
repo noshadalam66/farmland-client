@@ -59,7 +59,7 @@ namespace FarmLand.Empire.Prototype
                 breedingStatus.text = remaining > 0 ? $"{parents} · Ready in {Math.Ceiling(remaining)}s"
                     : $"{parents} · Offspring ready";
                 bool poultry = Array.Exists(livestock.Animals,
-                    animal => animal.AnimalId == breeding.MotherId && animal.Species == "chicken");
+                    animal => animal.AnimalId == breeding.MotherId && UsesHatchery(animal.Species));
                 breedingAction.text = poultry ? "Collect chick" : "Collect offspring";
                 breedingAction.SetEnabled(canAct && remaining <= 0);
                 return;
@@ -67,7 +67,7 @@ namespace FarmLand.Empire.Prototype
 
             string problem = PairProblem(livestock, elapsed);
             breedingStatus.text = problem ?? "This pair is ready to breed.";
-            breedingAction.text = AnimalAt(displayedAnimals, firstParent.index)?.Species == "chicken"
+            breedingAction.text = UsesHatchery(AnimalAt(displayedAnimals, firstParent.index)?.Species)
                 ? "Incubate · 1 egg" : "Start breeding";
             breedingAction.SetEnabled(canAct && problem == null);
         }
@@ -85,9 +85,13 @@ namespace FarmLand.Empire.Prototype
 
             if (AnimalMaturityRemaining(first, elapsed) > 0 || AnimalMaturityRemaining(second, elapsed) > 0)
                 return "Both animals must mature.";
+            if ((first.Health ?? 80) < 50 || (second.Health ?? 80) < 50)
+                return "Both animals need at least 50% health to breed.";
             if (animalAncestry[first.AnimalId].Overlaps(animalAncestry[second.AnimalId]))
                 return "Choose animals without shared ancestry.";
-            if (first.Species == "chicken" && farm.Inventory.Eggs.GetValueOrDefault() < 1)
+            if (AvailableHousing(livestock, first.Species) <= 0) return "This species needs a free shelter space.";
+            if (first.Species == "duck" && livestock.Hatchery?.Owned != true) return "Build a hatchery to incubate duck eggs.";
+            if (UsesHatchery(first.Species) && farm.Inventory.Eggs.GetValueOrDefault() < 1)
                 return "Collect an egg to start incubation.";
             return null;
         }
@@ -118,5 +122,6 @@ namespace FarmLand.Empire.Prototype
 
         private static string AnimalLabel(FarmAnimal animal) =>
             $"{SpeciesLabel(animal.Species)}{(string.IsNullOrEmpty(animal.Sex) ? "" : $" · {animal.Sex}")} · {ShortAnimalId(animal.AnimalId)}";
+        private static bool UsesHatchery(string species) => species == "chicken" || species == "duck";
     }
 }

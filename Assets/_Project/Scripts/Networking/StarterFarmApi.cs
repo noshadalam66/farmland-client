@@ -196,11 +196,34 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("capacity", Required = Required.Always)]
         public int Capacity { get; private set; }
 
+        [JsonProperty("housing")]
+        public System.Collections.Generic.Dictionary<string, AnimalHousing> Housing { get; private set; }
+
+        [JsonProperty("hatchery")]
+        public FarmHatchery Hatchery { get; private set; }
+
+        [JsonProperty("treatmentPrice")]
+        public int TreatmentPrice { get; private set; }
+
         [JsonProperty("productPrices")]
         public System.Collections.Generic.Dictionary<string, int> ProductPrices { get; private set; }
 
         [JsonProperty("breeding")]
         public FarmBreeding Breeding { get; private set; }
+    }
+
+    public sealed class AnimalHousing
+    {
+        [JsonProperty("name")] public string Name { get; private set; }
+        [JsonProperty("capacity")] public int Capacity { get; private set; }
+    }
+
+    public sealed class FarmHatchery
+    {
+        [JsonProperty("owned")] public bool Owned { get; private set; }
+        [JsonProperty("price")] public int Price { get; private set; }
+        [JsonProperty("feed")] public int Feed { get; private set; }
+        [JsonProperty("feedLimit")] public int FeedLimit { get; private set; }
     }
 
     public sealed class FarmBreeding
@@ -228,6 +251,16 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("watered")]
         public bool Watered { get; private set; }
+
+        [JsonProperty("health")]
+        public int? Health { get; private set; }
+
+        [JsonProperty("bornAt")] public DateTimeOffset? BornAt { get; private set; }
+        [JsonProperty("purchasePrice")] public int? PurchasePrice { get; private set; }
+        [JsonProperty("automatedCycle")] public bool AutomatedCycle { get; private set; }
+
+        [JsonProperty("producedUnits")]
+        public int ProducedUnits { get; private set; }
 
         [JsonProperty("productionTrait")]
         public int ProductionTrait { get; private set; }
@@ -308,6 +341,8 @@ namespace FarmLand.Empire.Networking
             "wheat" => Wheat,
             "corn" => Corn ?? 0,
             "rice" => Rice ?? 0,
+            "milk" => Milk ?? 0,
+            "eggs" => Eggs ?? 0,
             _ => extraStock != null && extraStock.TryGetValue(crop, out var amount) && amount.Type == JTokenType.Integer
                 ? amount.Value<int>() : 0,
         };
@@ -496,6 +531,13 @@ namespace FarmLand.Empire.Networking
         public static FarmCommand CollectFlour(int revision) => new FarmCommand("collect_flour", revision);
         public static FarmCommand SellAnimalProduct(int revision, bool milk) =>
             new FarmCommand(milk ? "sell_milk" : "sell_eggs", revision);
+        public static FarmCommand TreatAnimal(int revision, Guid animalId) =>
+            new FarmCommand("treat_animal", revision, animalId: animalId);
+
+        public static FarmCommand BuildHatchery(int revision) => new FarmCommand("build_hatchery", revision);
+        public static FarmCommand QueuePoultryFeed(int revision) => new FarmCommand("queue_poultry_feed", revision);
+
+        public static FarmCommand SellWool(int revision) => new FarmCommand("sell_wool", revision);
         public static FarmCommand SellFlour(int revision) => new FarmCommand("sell_flour", revision);
 
         [JsonProperty("species", NullValueHandling = NullValueHandling.Ignore)]

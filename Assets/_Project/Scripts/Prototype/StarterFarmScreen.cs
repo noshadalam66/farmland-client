@@ -139,6 +139,7 @@ namespace FarmLand.Empire.Prototype
             RefreshDisconnectedFarm();
             RefreshExpiredTownOrders();
             RefreshFieldCondition();
+            RefreshPoultryAutomation();
             RefreshTownOnArrival();
             CheckPilotMap();
             PollWorldGeneration();
@@ -1058,6 +1059,12 @@ namespace FarmLand.Empire.Prototype
                 "parcel_already_owned" => "That parcel is already owned.",
                 "world_parcel_unavailable" => "This parcel is unavailable. Check the terrain and own the farm expansion first.",
                 "parcel_not_owned" => "Buy the parcel before planting there.",
+                "animal_treatment_unneeded" => "This animal does not need treatment.",
+                "animal_housing_full" => "The shelter for this species is full.",
+                "hatchery_owned" => "The farm already has a hatchery.",
+                "hatchery_required" => "Build a hatchery to use this action.",
+                "poultry_feed_full" => "Wait for poultry to use some prepared feed.",
+                "animal_facility_required" => "Buy the farm expansion to house this species.",
                 "livestock_capacity" => "The livestock pen is full.",
                 "animal_not_mature" => "Wait for the animal to mature before feeding it for production.",
                 "insufficient_animal_product" => "There is not enough livestock product for this action.",
