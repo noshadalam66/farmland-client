@@ -521,3 +521,11 @@ selling a crop updates the totals and quoted price when demand changes.
 Daily trade contracts show retail, wholesale and export channels and their
 unlock requirements. The Factories panel shows the next expiry for each
 tracked product. A connected client refreshes when an observed lot expires.
+
+The settlement panel shows city construction prerequisites, apartment
+move-in blockers, and the new safety and retail coverage.
+
+Choose a construction site in the settlement panel before building city
+facilities. The bridge unlocks east district choices. The panel lists
+occupied sites and the weekly operating budget. Funding services can
+release apartments whose other move-in requirements are met.

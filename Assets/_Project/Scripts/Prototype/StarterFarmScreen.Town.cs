@@ -17,6 +17,13 @@ namespace FarmLand.Empire.Prototype
         private Label townStatus;
         private Label townServices;
         private Label townMoveIn;
+        private DropdownField townSitePicker;
+        private Label townSiteSummary;
+        private Label townBudgetDetails;
+        private Button payTownBudget;
+        private TownSite[] displayedTownSites;
+        private const string AutomaticSite = "Starter build without site";
+        private readonly Dictionary<string, TownSite> townSiteChoices = new Dictionary<string, TownSite>();
         private double nextResidentRefresh;
         private readonly Dictionary<string, Button> constructionButtons = new Dictionary<string, Button>();
         private static readonly (string Kind, string Name)[] buildingLabels =
@@ -26,6 +33,10 @@ namespace FarmLand.Empire.Prototype
             ("water_treatment", "wastewater plant"), ("rowhouse", "rowhouse"),
             ("park", "park"), ("hospital", "hospital"),
             ("workshop", "workshop"), ("school", "school"), ("clinic", "clinic"),
+            ("apartment", "apartments"), ("grocery", "grocery"), ("restaurant", "restaurant"),
+            ("pharmacy", "pharmacy"), ("college", "college"), ("logistics_yard", "logistics yard"),
+            ("fire_station", "fire station"), ("community_center", "community center"),
+            ("bridge", "bridge"), ("utility_hub", "utility hub"), ("waste_center", "waste center"),
         };
 
         private void BuildTownPanel()
@@ -41,6 +52,17 @@ namespace FarmLand.Empire.Prototype
             townPanel.Add(townSummary);
             townPanel.Add(townMoveIn);
             townPanel.Add(townServices);
+            townBudgetDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            payTownBudget = new Button(PayTownBudget);
+            townSitePicker = new DropdownField("Construction site");
+            townSiteSummary = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            townSitePicker.RegisterValueChangedCallback(_ => RenderTown());
+            displayedTownSites = null;
+            townSiteChoices.Clear();
+            townPanel.Add(townBudgetDetails);
+            townPanel.Add(payTownBudget);
+            townPanel.Add(townSitePicker);
+            townPanel.Add(townSiteSummary);
             constructionButtons.Clear();
             foreach (var entry in buildingLabels)
             {
@@ -66,16 +88,23 @@ namespace FarmLand.Empire.Prototype
                     if (cottageGeometry[i] != null) SetVisible(cottageGeometry[i], i < cottages);
             RenderServiceGeometry(town);
             if (town == null) return;
-            townSummary.text = $"Residents: {town.Residents}/{town.HousingCapacity} · Homes: {cottages + CountBuildings(town, "rowhouse")}";
+            RenderTownSites(town);
+            RenderTownBudget(town);
+            townSummary.text = $"Residents: {town.Residents}/{town.HousingCapacity} · Homes: {cottages + CountBuildings(town, "rowhouse") + CountBuildings(town, "apartment")}";
             if (town.Cohorts != null)
-                townSummary.text += $"\nCottage residents: {town.Cohorts.Cottage} · Rowhouse residents: {town.Cohorts.Rowhouse}";
+                townSummary.text += $"\nCottage residents: {town.Cohorts.Cottage} · Rowhouse residents: {town.Cohorts.Rowhouse} · Apartment residents: {town.Cohorts.Apartment}";
             townMoveIn.style.display = town.WaitingHousingCapacity > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (town.WaitingHousingCapacity > 0)
             {
                 string[] services = town.MissingMoveInServices ?? Array.Empty<string>();
                 string needs = services.Length == 0 ? "more utility capacity" : string.Join(", ", Array.ConvertAll(services,
                     service => service == "education" ? "a school" : service == "health" ? "a clinic" : "workshop jobs"));
-                townMoveIn.text = $"Housing for {town.WaitingHousingCapacity} residents is waiting for {needs}.";
+                string[] cityServices = town.MissingCityServices ?? Array.Empty<string>();
+                townMoveIn.text = $"Housing for {town.WaitingHousingCapacity} residents is waiting for services.";
+                if (cityServices.Length > 0)
+                    townMoveIn.text += $" Apartments need more {string.Join(", ", cityServices)} capacity.";
+                else if (!town.WaitingForCityBudget) townMoveIn.text += $" Needs {needs}.";
+                if (town.WaitingForCityBudget) townMoveIn.text += " Fund city services to start apartment move-in.";
             }
             townStatus.text = farm.Expansion?.Owned != true ? "Buy the farm expansion to start a settlement."
                 : roads == 0 ? "Build a road to unlock cottages."
@@ -96,6 +125,8 @@ namespace FarmLand.Empire.Prototype
                     utilities + (town.UtilityHousingCapacity.HasValue
                         ? $"Utility capacity: {town.UtilityHousingCapacity} residents\n" : string.Empty) + $"School: {town.Served.Education}/{town.Residents} · Healthcare: {town.Served.Health}/{town.Residents}\n" +
                     recreation + $"Wellbeing: {town.Wellbeing}%";
+                if (town.Served.Safety.HasValue && town.Served.Retail.HasValue)
+                    townServices.text += $"\nSafety: {town.Served.Safety}/{town.Residents} · Retail: {town.Served.Retail}/{town.Residents}";
             }
 
             foreach (var entry in buildingLabels)
@@ -113,10 +144,72 @@ namespace FarmLand.Empire.Prototype
                 button.text = $"{name} · Limit reached";
             else if (prerequisite != null && CountBuildings(town, prerequisite) == 0)
                 button.text = $"Build {name} · needs {prerequisite.Replace('_', ' ')}";
+            else if (town.Residents < option.MinimumResidents)
+                button.text = $"Build {name} · needs {option.MinimumResidents} residents";
+            else if (!CanUseTownSite(kind, option))
+                button.text = $"Build {name} · select a vacant {option.Zone} site";
             else if (NeedsUtilities(town, kind, option))
                 button.text = $"Build {name} · needs more utilities";
             else button.text = $"Build {name} · {option.Price} coins";
             button.SetEnabled(CanConstruct(town, kind, option));
+        }
+
+        private bool CanUseTownSite(string kind, TownBuildingOption option)
+        {
+            if (!townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite site))
+                return !option.RequiresSite;
+            return site.Zone == option.Zone && site.Connected && site.OccupiedBy == null &&
+                site.BridgeOnly == (kind == "bridge");
+        }
+
+        private void RenderTownSites(FarmTown town)
+        {
+            townSitePicker.style.display = town.Sites != null && farm.Expansion?.Owned == true
+                ? DisplayStyle.Flex : DisplayStyle.None;
+            townSiteSummary.style.display = townSitePicker.style.display;
+            if (ReferenceEquals(displayedTownSites, town.Sites)) return;
+            displayedTownSites = town.Sites;
+            string selected = townSitePicker.value;
+            townSiteChoices.Clear();
+            var choices = new List<string> { AutomaticSite };
+            var occupied = new List<string>();
+            bool eastConnected = false;
+            foreach (TownSite site in town.Sites ?? Array.Empty<TownSite>())
+            {
+                if (site.District == "east" && site.Connected && !site.BridgeOnly) eastConnected = true;
+                if (site.OccupiedBy != null)
+                    occupied.Add($"{site.Site} · {site.OccupiedBy.Replace('_', ' ')}");
+                if (!site.Connected || site.OccupiedBy != null) continue;
+                string label = site.BridgeOnly ? "Bridge crossing" : $"{site.District} · {site.Site}";
+                townSiteChoices.Add(label, site);
+                choices.Add(label);
+            }
+            townSiteSummary.text = eastConnected ? "East district connected" : "East district requires a bridge";
+            if (occupied.Count > 0) townSiteSummary.text += "\n" + string.Join("\n", occupied);
+            townSitePicker.choices = choices;
+            townSitePicker.SetValueWithoutNotify(choices.Contains(selected) ? selected : AutomaticSite);
+        }
+
+        private void RenderTownBudget(FarmTown town)
+        {
+            CityBudget budget = town.Budget;
+            bool visible = budget != null && (budget.Due > 0 || budget.Paid);
+            townBudgetDetails.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            payTownBudget.style.display = visible && !budget.Paid ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!visible) return;
+            townBudgetDetails.text = budget.Paid ? $"City services funded for week of {budget.Period} UTC"
+                : $"City operating budget due for week of {budget.Period} UTC";
+            payTownBudget.text = $"Fund city services · {budget.Due} coins";
+            payTownBudget.SetEnabled(!busy && !reloadRequired && pending == null && farm.Wallet.Coins >= budget.Due);
+        }
+
+        private void PayTownBudget()
+        {
+            CityBudget budget = farm?.Town?.Budget;
+            if (busy || reloadRequired || pending != null || budget == null || budget.Due <= 0 ||
+                farm.Wallet.Coins < budget.Due) return;
+            pending = FarmCommand.PayCityServices(farm.Revision);
+            StartCoroutine(Run(pending));
         }
 
         private bool CanConstruct(FarmTown town, string kind, TownBuildingOption option)
@@ -124,12 +217,13 @@ namespace FarmLand.Empire.Prototype
             string prerequisite = RequiredBuilding(kind, option);
             return !busy && !reloadRequired && pending == null && farm.Expansion?.Owned == true &&
                 farm.Wallet != null && option.Price > 0 && farm.Wallet.Coins >= option.Price &&
-                CountBuildings(town, kind) < option.Limit && !NeedsUtilities(town, kind, option) &&
+                CanUseTownSite(kind, option) && CountBuildings(town, kind) < option.Limit && town.Residents >= option.MinimumResidents && !NeedsUtilities(town, kind, option) &&
                 (prerequisite == null || CountBuildings(town, prerequisite) > 0);
         }
 
         private static bool NeedsUtilities(FarmTown town, string kind, TownBuildingOption option) =>
-            (kind == "rowhouse" || (kind == "cottage" && CountBuildings(town, "rowhouse") > 0)) &&
+            (kind == "rowhouse" || kind == "apartment" || (kind == "cottage" &&
+                (CountBuildings(town, "rowhouse") > 0 || CountBuildings(town, "apartment") > 0))) &&
             town.UtilityHousingCapacity.HasValue &&
             town.HousingCapacity + option.Housing > town.UtilityHousingCapacity.Value;
 
@@ -156,7 +250,8 @@ namespace FarmLand.Empire.Prototype
             FarmTown town = farm?.Town;
             if (town == null || !town.Catalog.TryGetValue(kind, out TownBuildingOption option) ||
                 !CanConstruct(town, kind, option)) return;
-            pending = FarmCommand.BuildTown(farm.Revision, kind);
+            townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite site);
+            pending = FarmCommand.BuildTown(farm.Revision, kind, site?.Site);
             StartCoroutine(Run(pending));
         }
 
