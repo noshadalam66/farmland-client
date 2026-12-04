@@ -538,3 +538,7 @@ reward and the next prestige milestone. Existing farms retain their access.
 
 The Leaderboards panel lets players browse empire categories and manage
 their shared opt-in preference.
+
+Empire leaderboards support live, weekly, monthly and quarterly seasonal
+views. Use Previous period to browse history and Current period to return.
+Each published view displays its snapshot date in UTC.
