@@ -492,6 +492,8 @@ namespace FarmLand.Empire.Networking
             "rice" => Rice ?? 0,
             "milk" => Milk ?? 0,
             "eggs" => Eggs ?? 0,
+            "flour" => Flour ?? 0,
+            "bread" => Bread ?? 0,
             _ => extraStock != null && extraStock.TryGetValue(crop, out var amount) && amount.Type == JTokenType.Integer
                 ? amount.Value<int>() : 0,
         };

@@ -55,7 +55,10 @@ namespace FarmLand.Empire.Prototype
         private Label status;
         private Label snapshotNotice;
         private Label plot;
-        private Label inventory;
+        private Label inventorySummary;
+        private Foldout warehouse;
+        private VisualElement warehouseStock;
+        private FarmState warehouseState;
         private DropdownField cropSelector;
         private Dictionary<string, int> displayedCropDurations;
         private Label cropDetails;
@@ -251,9 +254,13 @@ namespace FarmLand.Empire.Prototype
             controls.Add(otherPlot);
             purchaseParcel = new Button(BuyParcel);
             controls.Add(purchaseParcel);
-            inventory = new Label();
-            inventory.style.whiteSpace = WhiteSpace.Normal;
-            controls.Add(inventory);
+            inventorySummary = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            controls.Add(inventorySummary);
+            warehouse = new Foldout { text = "Inventory", value = false };
+            warehouseStock = new VisualElement();
+            warehouse.Add(warehouseStock);
+            controls.Add(warehouse);
+            warehouseState = null;
             farmReturnPanel = new VisualElement();
             farmReturnPanel.style.display = DisplayStyle.None;
             farmReturnPanel.Add(new Label("Ready on your farm"));
@@ -556,7 +563,7 @@ namespace FarmLand.Empire.Prototype
                     : $"Buy tractor · {tractor.Price} coins · new crops grow {tractor.ReductionPercent}% faster";
             buyTractor.SetEnabled(CanBuyTractor());
             RenderCropCare(selected, remaining);
-            inventory.text = farm == null ? string.Empty : CropInventoryText(canChooseCrop);
+            RenderWarehouse();
 
             plot.text = farm == null ? (busy ? "Loading farm…" : "Farm unavailable")
                 : NeedsStarterParcel ? "Starter parcel available" : PlotStatus(selected, remaining);
@@ -1016,17 +1023,50 @@ namespace FarmLand.Empire.Prototype
             cropSelector.SetValueWithoutNotify(choices.Contains(current) ? current : choices[0]);
         }
 
-        private string CropInventoryText(bool canChooseCrop)
+        private void RenderWarehouse()
         {
-            if (!canChooseCrop) return $"Wheat: {farm.Inventory.Wheat}";
-            var stock = new List<string>();
-            foreach (string crop in FarmInventory.CropCodes)
+            warehouse.style.display = farm == null ? DisplayStyle.None : DisplayStyle.Flex;
+            inventorySummary.style.display = warehouse.style.display;
+            if (farm == null || ReferenceEquals(farm, warehouseState)) return;
+
+            warehouseState = farm;
+            inventorySummary.text = farm.Inventory.HasCropVariety
+                ? $"Wheat {farm.Inventory.Wheat:N0} · Corn {farm.Inventory.Corn.GetValueOrDefault():N0} · Rice {farm.Inventory.Rice.GetValueOrDefault():N0}"
+                : $"Wheat {farm.Inventory.Wheat:N0}";
+            warehouseStock.Clear();
+            AddWarehouseGroup("Crops", FarmInventory.CropCodes);
+            AddWarehouseGroup("Animal products", new[] { "milk", "eggs", "wool", "meat" });
+            AddWarehouseGroup("Mill and bakery", new[] { "flour", "bread" });
+
+            FarmIndustry industry = farm.Industry;
+            if (industry?.Stock == null) return;
+
+            warehouseStock.Add(new Label("Factory products"));
+            bool hasFactoryStock = false;
+            foreach (var item in industry.Stock)
             {
-                int count = farm.Inventory.Count(crop);
-                if (count > 0 || crop == "wheat" || crop == "corn" || crop == "rice")
-                    stock.Add($"{CropLabel(crop)}: {count}");
+                if (item.Value <= 0) continue;
+                hasFactoryStock = true;
+                string description = $"{ProductName(item.Key)} · {item.Value:N0}";
+                if (industry.Freshness != null && industry.Freshness.TryGetValue(item.Key, out DateTimeOffset expiry))
+                    description += $" · Next lot expires {expiry.UtcDateTime:MMM d HH:mm} UTC";
+                warehouseStock.Add(new Label(description) { style = { whiteSpace = WhiteSpace.Normal } });
             }
-            return string.Join(" · ", stock);
+            if (!hasFactoryStock) warehouseStock.Add(new Label("No factory products in stock."));
+        }
+
+        private void AddWarehouseGroup(string title, IEnumerable<string> products)
+        {
+            warehouseStock.Add(new Label(title));
+            bool hasStock = false;
+            foreach (string product in products)
+            {
+                int count = farm.Inventory.Count(product);
+                if (count <= 0) continue;
+                hasStock = true;
+                warehouseStock.Add(new Label($"{ProductName(product)} · {count:N0}"));
+            }
+            if (!hasStock) warehouseStock.Add(new Label("No items in stock."));
         }
 
         private static string CropLabel(string crop) => string.IsNullOrEmpty(crop)
