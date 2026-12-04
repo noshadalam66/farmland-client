@@ -194,12 +194,34 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FarmProgression
     {
+        [JsonProperty("prestige")] public int Prestige { get; private set; }
+        [JsonProperty("prestigeAt")] public long PrestigeAt { get; private set; }
+        [JsonProperty("canPrestige")] public bool CanPrestige { get; private set; }
+        [JsonProperty("unlocks")] public FarmUnlock[] Unlocks { get; private set; }
+        [JsonProperty("season")] public FarmSeason Season { get; private set; }
         [JsonProperty("level")] public int Level { get; private set; }
         [JsonProperty("title")] public string Title { get; private set; }
         [JsonProperty("xp")] public long XP { get; private set; }
         [JsonProperty("levelStart")] public int LevelStart { get; private set; }
         [JsonProperty("nextLevelAt")] public int? NextLevelAt { get; private set; }
         [JsonProperty("achievements")] public FarmAchievement[] Achievements { get; private set; }
+    }
+
+    public sealed class FarmUnlock
+    {
+        [JsonProperty("key")] public string Key { get; private set; }
+        [JsonProperty("name")] public string Name { get; private set; }
+        [JsonProperty("level")] public int Level { get; private set; }
+        [JsonProperty("unlocked")] public bool Unlocked { get; private set; }
+    }
+
+    public sealed class FarmSeason
+    {
+        [JsonProperty("end")] public string End { get; private set; }
+        [JsonProperty("reward")] public int Reward { get; private set; }
+        [JsonProperty("claimed")] public bool Claimed { get; private set; }
+        [JsonProperty("canClaim")] public bool CanClaim { get; private set; }
+        [JsonProperty("goals")] public FarmAchievement[] Goals { get; private set; }
     }
 
     public sealed class FarmAchievement
@@ -639,6 +661,9 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand BuyWorldParcel(int revision, string parcelCode) =>
             new FarmCommand("buy_world_parcel", revision, parcelCode: parcelCode);
+
+        public static FarmCommand ClaimSeason(int revision) => new FarmCommand("claim_season", revision);
+        public static FarmCommand ClaimPrestige(int revision) => new FarmCommand("claim_prestige", revision);
 
         public static FarmCommand BuyStarterParcel(int revision) => new FarmCommand("buy_starter_parcel", revision);
 

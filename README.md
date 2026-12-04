@@ -532,3 +532,6 @@ release apartments whose other move-in requirements are met.
 
 The Farm progression panel displays the server rank, XP and achievement
 progress. Check the same account on two platforms after a harvest.
+
+Farm progression also shows upcoming unlocks, quarterly goals, the seasonal
+reward and the next prestige milestone. Existing farms retain their access.

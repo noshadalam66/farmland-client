@@ -144,6 +144,8 @@ namespace FarmLand.Empire.Prototype
                 button.text = $"{name} · Limit reached";
             else if (prerequisite != null && CountBuildings(town, prerequisite) == 0)
                 button.text = $"Build {name} · needs {prerequisite.Replace('_', ' ')}";
+            else if (!HasProgressionUnlock(CityConstructionUnlock(kind)))
+                button.text = $"Build {name} · see Farm progression";
             else if (town.Residents < option.MinimumResidents)
                 button.text = $"Build {name} · needs {option.MinimumResidents} residents";
             else if (!CanUseTownSite(kind, option))
@@ -153,6 +155,14 @@ namespace FarmLand.Empire.Prototype
             else button.text = $"Build {name} · {option.Price} coins";
             button.SetEnabled(CanConstruct(town, kind, option));
         }
+
+        private static string CityConstructionUnlock(string kind) => kind switch
+        {
+            "bridge" or "utility_hub" or "waste_center" or "apartment" or "logistics_yard" => "city",
+            "school" or "clinic" or "hospital" or "college" or "water_tower" or "power_station" or
+                "water_treatment" or "fire_station" => "town",
+            _ => "village",
+        };
 
         private bool CanUseTownSite(string kind, TownBuildingOption option)
         {
@@ -217,7 +227,7 @@ namespace FarmLand.Empire.Prototype
             string prerequisite = RequiredBuilding(kind, option);
             return !busy && !reloadRequired && pending == null && farm.Expansion?.Owned == true &&
                 farm.Wallet != null && option.Price > 0 && farm.Wallet.Coins >= option.Price &&
-                CanUseTownSite(kind, option) && CountBuildings(town, kind) < option.Limit && town.Residents >= option.MinimumResidents && !NeedsUtilities(town, kind, option) &&
+                HasProgressionUnlock(CityConstructionUnlock(kind)) && CanUseTownSite(kind, option) && CountBuildings(town, kind) < option.Limit && town.Residents >= option.MinimumResidents && !NeedsUtilities(town, kind, option) &&
                 (prerequisite == null || CountBuildings(town, prerequisite) > 0);
         }
 

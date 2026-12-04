@@ -59,6 +59,8 @@ namespace FarmLand.Empire.Prototype
                 string title = $"{channel} · {offer.Quantity} {offer.Item.Replace('_', ' ')} · {offer.Reward} coins";
                 row.Button.text = offer.Fulfilled ? $"{title} · Filled"
                     : offer.Unlocked ? title : $"{title} · {offer.LockedReason ?? $"Needs {offer.MinimumResidents} residents"}";
+                if (!offer.Fulfilled && !OrderLevelUnlocked(offer))
+                    row.Button.text = $"{title} · see Farm progression";
                 row.Button.SetEnabled(CanFulfilOrder(offer));
             }
         }
@@ -82,10 +84,14 @@ namespace FarmLand.Empire.Prototype
             StartCoroutine(Run(null));
         }
 
+        private bool OrderLevelUnlocked(TownOrderOffer offer) =>
+            (offer.Channel != "wholesale" || HasProgressionUnlock("farm_business")) &&
+            (offer.Channel != "export" || HasProgressionUnlock("export"));
+
         private bool CanFulfilOrder(TownOrderOffer offer)
         {
             if (busy || reloadRequired || pending != null || farm?.TownOrders == null ||
-                TownOrderDayEnded() || !offer.Unlocked || offer.Fulfilled || offer.Quantity <= 0) return false;
+                TownOrderDayEnded() || !OrderLevelUnlocked(offer) || !offer.Unlocked || offer.Fulfilled || offer.Quantity <= 0) return false;
             if (offer.Source == "factory")
                 return farm.Industry?.Stock != null &&
                     farm.Industry.Stock.TryGetValue(offer.Item, out int quantity) && quantity >= offer.Quantity;

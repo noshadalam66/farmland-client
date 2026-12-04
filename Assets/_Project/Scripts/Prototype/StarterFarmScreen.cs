@@ -83,6 +83,8 @@ namespace FarmLand.Empire.Prototype
         private Foldout progressionPanel;
         private Label progressionRank;
         private Label progressionDetails;
+        private Button claimSeason;
+        private Button claimPrestige;
         private FarmProgression displayedProgression;
         private Label wallet;
         private Label farmHint;
@@ -321,6 +323,10 @@ namespace FarmLand.Empire.Prototype
             progressionDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             progressionPanel.Add(progressionRank);
             progressionPanel.Add(progressionDetails);
+            claimSeason = new Button(() => ClaimProgressionReward(false));
+            claimPrestige = new Button(() => ClaimProgressionReward(true));
+            progressionPanel.Add(claimSeason);
+            progressionPanel.Add(claimPrestige);
             controls.Add(progressionPanel);
             displayedProgression = null;
             BuildMillPanel();
@@ -584,14 +590,52 @@ namespace FarmLand.Empire.Prototype
         {
             FarmProgression progression = farm?.Progression;
             progressionPanel.style.display = progression != null ? DisplayStyle.Flex : DisplayStyle.None;
-            if (progression == null || ReferenceEquals(progression, displayedProgression)) return;
+            if (progression == null) return;
+            bool canAct = !busy && !reloadRequired && pending == null;
+            claimSeason.SetEnabled(canAct && progression.Season?.CanClaim == true);
+            claimPrestige.SetEnabled(canAct && progression.CanPrestige);
+            if (ReferenceEquals(progression, displayedProgression)) return;
             displayedProgression = progression;
             string xp = progression.NextLevelAt.HasValue
                 ? $"{progression.XP:N0}/{progression.NextLevelAt.Value:N0} XP"
                 : $"{progression.XP:N0} XP";
             progressionRank.text = $"Level {progression.Level} · {progression.Title} · {xp}";
-            progressionDetails.text = string.Join("\n", Array.ConvertAll(progression.Achievements ?? Array.Empty<FarmAchievement>(),
-                achievement => $"{achievement.Name} · {(achievement.Completed ? "Complete" : $"{achievement.Progress}/{achievement.Target}")}"));
+            if (progression.Prestige > 0) progressionRank.text += $" · Prestige {progression.Prestige}";
+            claimSeason.style.display = progression.Season != null ? DisplayStyle.Flex : DisplayStyle.None;
+            claimPrestige.style.display = progression.PrestigeAt > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            claimPrestige.text = progression.CanPrestige ? "Claim prestige" : $"Next prestige at {progression.PrestigeAt:N0} XP";
+            var details = new List<string>();
+            foreach (FarmUnlock unlock in progression.Unlocks ?? Array.Empty<FarmUnlock>())
+                if (!unlock.Unlocked) details.Add($"Level {unlock.Level} · {unlock.Name}");
+            AddProgressionGoals(details, progression.Achievements);
+            FarmSeason season = progression.Season;
+            if (season != null)
+            {
+                details.Add($"Season ends {season.End} UTC");
+                AddProgressionGoals(details, season.Goals);
+                claimSeason.text = season.Claimed ? "Season reward claimed" : $"Claim season reward · {season.Reward} coins";
+            }
+            progressionDetails.text = string.Join("\n", details);
+        }
+
+        private static void AddProgressionGoals(List<string> details, FarmAchievement[] goals)
+        {
+            foreach (FarmAchievement goal in goals ?? Array.Empty<FarmAchievement>())
+                details.Add($"{goal.Name} · {(goal.Completed ? "Complete" : $"{goal.Progress}/{goal.Target}")}");
+        }
+
+        private bool HasProgressionUnlock(string key)
+        {
+            FarmUnlock[] unlocks = farm?.Progression?.Unlocks;
+            return unlocks == null || Array.Find(unlocks, entry => entry.Key == key)?.Unlocked != false;
+        }
+
+        private void ClaimProgressionReward(bool prestige)
+        {
+            if (busy || reloadRequired || pending != null || farm?.Progression == null) return;
+            if (prestige ? !farm.Progression.CanPrestige : farm.Progression.Season?.CanClaim != true) return;
+            pending = prestige ? FarmCommand.ClaimPrestige(farm.Revision) : FarmCommand.ClaimSeason(farm.Revision);
+            StartCoroutine(Run(pending));
         }
 
         private void RefreshFieldCondition()
@@ -839,7 +883,7 @@ namespace FarmLand.Empire.Prototype
         private bool CanInstallIrrigation()
         {
             var irrigation = farm?.Irrigation;
-            return irrigation != null && farm.Wallet != null && !NeedsStarterParcel &&
+            return irrigation != null && farm.Wallet != null && !NeedsStarterParcel && HasProgressionUnlock("farm_tools") &&
                 !(ExpansionSelected ? irrigation.Expansion : irrigation.Starter) &&
                 farm.Wallet.Coins >= irrigation.Price && !busy && !reloadRequired && pending == null;
         }
@@ -870,7 +914,7 @@ namespace FarmLand.Empire.Prototype
         private bool CanBuyTractor()
         {
             FarmTractor tractor = farm?.Tractor;
-            return !busy && !reloadRequired && pending == null && tractor?.Unlocked == true &&
+            return !busy && !reloadRequired && pending == null && HasProgressionUnlock("farm_tools") && tractor?.Unlocked == true &&
                 !tractor.Owned && (farm.Wallet?.Coins ?? 0) >= tractor.Price;
         }
 
@@ -922,8 +966,12 @@ namespace FarmLand.Empire.Prototype
             displayedCropDurations = durations;
             var choices = new List<string>();
             foreach (string crop in FarmInventory.CropCodes)
+            {
+                if (!HasProgressionUnlock("farm_tools") && (crop == "barley" || crop == "soybean" ||
+                    crop == "cotton" || crop == "sugarcane" || crop == "fruit")) continue;
                 if (durations == null ? crop == "wheat" || crop == "corn" || crop == "rice" : durations.ContainsKey(crop))
                     choices.Add(CropLabel(crop));
+            }
             if (choices.Count == 0) choices.Add("Wheat");
             string current = cropSelector.value;
             cropSelector.choices = choices;
@@ -1165,6 +1213,10 @@ namespace FarmLand.Empire.Prototype
                 "town_site_occupied" => "The construction site is already occupied.",
                 "town_site_disconnected" => "Build a bridge to reach the east district.",
                 "city_budget_already_paid" => "City services are funded for this week.",
+                "progression_locked" => "Check Farm progression for this feature’s required level.",
+                "season_not_ready" => "Complete the seasonal goals first.",
+                "season_already_claimed" => "The season reward has already been claimed.",
+                "prestige_not_ready" => "Earn more XP before claiming prestige.",
                 "town_requires_residents" => "The settlement needs more residents for this building.",
                 "town_building_limit" => "This building type has reached its limit.",
                 "town_order_expired" => "The order date changed. The latest offers are shown.",

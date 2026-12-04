@@ -81,6 +81,9 @@ namespace FarmLand.Empire.Prototype
                         .Where(code => industry.Services?.Contains(code) != true)
                         .Select(code => industry.ServiceOffers[code].Name).ToList();
                     if (factory == "meat_packing" && !industry.MeatProcessorOwned) dependencies.Add("Meat processor");
+                    string unlock = factory == "dairy" || factory == "rice_mill" ? "farm_business" : "industry";
+                    bool canBuild = HasProgressionUnlock(unlock);
+                    if (!canBuild) dependencies.Add(factory == "dairy" || factory == "rice_mill" ? "level 4" : "level 5");
                     string prerequisite = dependencies.Count == 0 ? "" : $" · Requires {string.Join(", ", dependencies)}";
                     AddIndustryButton(industryPanel, $"Build {offer.Value.Name} · {offer.Value.Price} coins{prerequisite}",
                         "build_factory", factory, () => dependencies.Count == 0 && industry.Unlocked &&
