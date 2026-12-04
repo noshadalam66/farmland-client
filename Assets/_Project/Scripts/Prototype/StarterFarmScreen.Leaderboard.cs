@@ -188,6 +188,13 @@ namespace FarmLand.Empire.Prototype
             if (board.YourRank != null) personalRank.text = $"Your rank: {RankLabel(board.YourRank)}";
             else if (board.Enabled) personalRank.text = "No personal rank for this category yet.";
 
+            if (board.Breakdown?.Length > 0)
+            {
+                leaderboardRows.Add(new Label("Your empire score breakdown"));
+                foreach (ScoreComponent component in board.Breakdown)
+                    leaderboardRows.Add(new Label($"{component.Category} · {component.Score:N0} points · {component.Weight}% weight"));
+            }
+
             if (board.Entries.Length == 0) leaderboardRows.Add(new Label("No ranked farms yet."));
             foreach (HarvestRank entry in board.Entries)
                 leaderboardRows.Add(new Label(RankLabel(entry) + (entry.IsYou ? " · You" : string.Empty)));
