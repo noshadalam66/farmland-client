@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using FarmLand.Empire.Networking;
 using UnityEngine.UIElements;
 
@@ -12,15 +13,23 @@ namespace FarmLand.Empire.Prototype
         private Label personalRank;
         private ScrollView leaderboardRows;
         private Button leaderboardVisibility;
+        private DropdownField leaderboardCategory;
+        private static readonly string[] CategoryCodes = { null, "empire", "wealth", "farming", "livestock", "industry", "city", "sustainability" };
         private HarvestLeaderboard displayedLeaderboard;
 
         private void BuildLeaderboardPanel()
         {
-            leaderboardPanel = new Foldout { text = "Harvest leaderboard", value = false };
+            leaderboardPanel = new Foldout { text = "Leaderboards", value = false };
             controls.Add(leaderboardPanel);
             leaderboardStatus = new Label();
             leaderboardStatus.style.whiteSpace = WhiteSpace.Normal;
             leaderboardPanel.Add(leaderboardStatus);
+            leaderboardCategory = new DropdownField("Category", new List<string> {
+                "Harvest count", "Overall Empire", "Wealthiest Empire", "Top Farmer", "Livestock Master",
+                "Industrialist", "City Builder", "Sustainable Empire"
+            }, 0);
+            leaderboardCategory.RegisterValueChangedCallback(_ => StartCoroutine(RefreshLeaderboard(null)));
+            leaderboardPanel.Add(leaderboardCategory);
             leaderboardVisibility = new Button(ChangeLeaderboardVisibility);
             leaderboardPanel.Add(leaderboardVisibility);
             leaderboardPanel.Add(new Button(() => StartCoroutine(RefreshLeaderboard(null))) { text = "Refresh rankings" });
@@ -32,7 +41,7 @@ namespace FarmLand.Empire.Prototype
             leaderboardPanel.Add(leaderboardRows);
             leaderboardPanel.RegisterValueChangedCallback(change =>
             {
-                if (change.newValue && !busy && session?.SignedIn == true)
+                if (change.target == leaderboardPanel && change.newValue && !busy && session?.SignedIn == true)
                     StartCoroutine(RefreshLeaderboard(null));
             });
             DisplayLeaderboard(null);
@@ -48,6 +57,8 @@ namespace FarmLand.Empire.Prototype
         {
             if (busy || session?.SignedIn != true) yield break;
             busy = true;
+            leaderboardCategory.SetEnabled(false);
+            string category = CategoryCodes[Math.Max(0, leaderboardCategory.index)];
             Render();
             leaderboardStatus.text = enabled.HasValue ? "Saving visibility…" : "Loading rankings…";
 
@@ -68,7 +79,7 @@ namespace FarmLand.Empire.Prototype
 
                 HarvestLeaderboard board = null;
                 yield return WithAccountToken((token, result) =>
-                    api.LoadHarvestLeaderboard(token, (code, value) => { board = value; result(code); }), _ => { });
+                    api.LoadHarvestLeaderboard(token, (code, value) => { board = value; result(code); }, category), _ => { });
                 DisplayLeaderboard(board);
                 if (board == null)
                     leaderboardStatus.text = "Rankings unavailable. Refresh to try again.";
@@ -76,6 +87,7 @@ namespace FarmLand.Empire.Prototype
             finally
             {
                 busy = false;
+                leaderboardCategory.SetEnabled(true);
                 Render();
             }
         }
@@ -110,11 +122,11 @@ namespace FarmLand.Empire.Prototype
             }
 
             leaderboardStatus.text = board.Enabled
-                ? "Your harvest count can appear under a generated farm name."
-                : "Your farm is hidden. Join to share your harvest count under a generated name.";
+                ? "Your scores can appear under a generated farm name."
+                : "Your farm is hidden. Join to share your scores under a generated name.";
             leaderboardVisibility.text = board.Enabled ? "Hide my farm" : "Join leaderboard";
             if (board.YourRank != null) personalRank.text = $"Your rank: {RankLabel(board.YourRank)}";
-            else if (board.Enabled) personalRank.text = "Harvest a crop to earn a rank.";
+            else if (board.Enabled) personalRank.text = "No personal rank for this category yet.";
 
             if (board.Entries.Length == 0) leaderboardRows.Add(new Label("No ranked farms yet."));
             foreach (HarvestRank entry in board.Entries)
@@ -122,7 +134,8 @@ namespace FarmLand.Empire.Prototype
         }
 
         private static string RankLabel(HarvestRank entry) =>
-            $"#{entry.Rank} {entry.Name} · {entry.Harvests} harvests";
+            entry.Score.HasValue ? $"#{entry.Rank} {entry.Name} · {entry.Score.Value:N0} points"
+                : $"#{entry.Rank} {entry.Name} · {entry.Harvests} harvests";
 
         private void ClearLeaderboard()
         {

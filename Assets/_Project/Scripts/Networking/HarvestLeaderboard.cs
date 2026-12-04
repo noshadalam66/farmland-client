@@ -22,7 +22,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("name", Required = Required.Always)]
         public string Name { get; private set; }
 
-        [JsonProperty("harvests", Required = Required.Always)]
+        [JsonProperty("score")] public long? Score { get; private set; }
+
+        [JsonProperty("harvests")]
         public long Harvests { get; private set; }
 
         [JsonProperty("isYou", Required = Required.Always)]
