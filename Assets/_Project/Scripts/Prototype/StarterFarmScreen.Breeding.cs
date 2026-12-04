@@ -74,6 +74,7 @@ namespace FarmLand.Empire.Prototype
 
         private string PairProblem(FarmLivestock livestock, double elapsed)
         {
+            if (!HasProgressionUnlock("livestock")) return "Breeding unlocks at level 2.";
             if (livestock.Animals.Length < 2) return "Buy two animals of the same species.";
             if (livestock.Animals.Length >= livestock.Capacity) return "The livestock pen is full.";
             FarmAnimal first = AnimalAt(displayedAnimals, firstParent.index);

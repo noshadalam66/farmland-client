@@ -115,7 +115,7 @@ namespace FarmLand.Empire.Prototype
                 if (!unlocked) entry.Value.text += " · requires expansion";
                 else if (livestock.Housing != null && livestock.Housing.TryGetValue(entry.Key, out AnimalHousing shelter))
                     entry.Value.text += $" · {shelter.Name} ({free} free)";
-                entry.Value.SetEnabled(canAct && unlocked && free > 0 && price > 0 && farm.Wallet.Coins >= price &&
+                entry.Value.SetEnabled(canAct && HasProgressionUnlock("livestock") && unlocked && free > 0 && price > 0 && farm.Wallet.Coins >= price &&
                     livestock.Animals.Length + (livestock.Breeding == null ? 0 : 1) < livestock.Capacity);
             }
 
