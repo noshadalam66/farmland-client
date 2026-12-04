@@ -35,6 +35,8 @@ namespace FarmLand.Empire.Prototype
             {
                 double seconds = (item.batch.ReadyAt - farm.ServerTime).TotalSeconds - FarmElapsedSeconds;
                 item.label.text = seconds > 0 ? $"Next batch ready in {Math.Ceiling(seconds)}s" : "Next batch ready to collect";
+                if (item.batch.PausedAt.HasValue)
+                    item.label.text = $"Paused · {Math.Ceiling((item.batch.ReadyAt - item.batch.PausedAt.Value).TotalSeconds)}s remaining";
                 if (item.batch.Quality == "premium") item.label.text += " · Bonus yield";
             }
             foreach (var entry in industryButtons)
@@ -118,22 +120,36 @@ namespace FarmLand.Empire.Prototype
                         AddIndustryButton(panel, $"Upgrade · {industry.UpgradePrice} coins", "upgrade_factory", factory,
                             () => farm.Wallet.Coins >= industry.UpgradePrice);
                 }
+                bool paused = queue.Any(batch => batch.PausedAt.HasValue);
                 if (queue.Length > 0)
                 {
                     var timer = new Label();
                     panel.Add(timer);
                     industryTimers.Add((timer, queue[0]));
                     AddIndustryButton(panel, "Collect next batch", "collect_factory_batch", factory,
-                        () => (queue[0].ReadyAt - farm.ServerTime).TotalSeconds <= FarmElapsedSeconds);
+                        () => !queue[0].PausedAt.HasValue && (queue[0].ReadyAt - farm.ServerTime).TotalSeconds <= FarmElapsedSeconds);
+                    if (industry.BoostPrice > 0)
+                    {
+                        string action = paused ? "resume_factory" : "pause_factory";
+                        AddIndustryButton(panel, paused ? "Resume production" : "Pause production", action, factory,
+                            () => paused || queue.Any(batch => (batch.ReadyAt - farm.ServerTime).TotalSeconds > FarmElapsedSeconds));
+                        if (!paused)
+                            AddIndustryButton(panel, $"Boost active batch · {industry.BoostPrice} coins", "boost_factory", factory,
+                                () => farm.Wallet.Coins >= industry.BoostPrice && queue.Any(batch =>
+                                    !batch.Boosted && (batch.ReadyAt - farm.ServerTime).TotalSeconds > FarmElapsedSeconds + 2 &&
+                                    (!batch.StartsAt.HasValue || (batch.StartsAt.Value - farm.ServerTime).TotalSeconds <= FarmElapsedSeconds)));
+                    }
                 }
 
                 if (queue.Length > 0 && queue[queue.Length - 1].StartsAt.HasValue)
                 {
                     DateTimeOffset starts = queue[queue.Length - 1].StartsAt.Value;
-                    if ((starts - farm.ServerTime).TotalSeconds > FarmElapsedSeconds)
+                    double WaitSeconds() => (starts - (queue[queue.Length - 1].PausedAt ?? farm.ServerTime)).TotalSeconds
+                        - (paused ? 0 : FarmElapsedSeconds);
+                    if (WaitSeconds() > 0)
                         AddIndustryButton(panel, "Cancel last queued batch · Refund inputs and fee",
                             "cancel_factory_batch", factory,
-                            () => (starts - farm.ServerTime).TotalSeconds > FarmElapsedSeconds);
+                            () => WaitSeconds() > 0);
                 }
 
                 foreach (var recipe in industry.Recipes.Where(entry => entry.Value.Factory == factory))
@@ -142,7 +158,7 @@ namespace FarmLand.Empire.Prototype
                     panel.Add(new Label($"{StockDescription(details.Inputs)} → {StockDescription(details.Outputs)}"));
                     double seconds = details.Seconds * (tier == 2 ? 0.8 : 1);
                     AddIndustryButton(panel, $"{details.Name} · {seconds:0.#}s · {details.OperatingCost} coins",
-                        "queue_factory_batch", recipe.Key, () => !needsMaintenance && queue.Length < capacity &&
+                        "queue_factory_batch", recipe.Key, () => !paused && !needsMaintenance && queue.Length < capacity &&
                             farm.Wallet.Coins >= details.OperatingCost &&
                             details.Inputs.All(input => IndustryInputCount(industry, input.Key) >= input.Value));
                 }

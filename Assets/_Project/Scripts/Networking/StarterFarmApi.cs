@@ -198,6 +198,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("prestigeAt")] public long PrestigeAt { get; private set; }
         [JsonProperty("canPrestige")] public bool CanPrestige { get; private set; }
         [JsonProperty("unlocks")] public FarmUnlock[] Unlocks { get; private set; }
+        [JsonProperty("daily")] public FarmSeason Daily { get; private set; }
+        [JsonProperty("weekly")] public FarmSeason Weekly { get; private set; }
         [JsonProperty("season")] public FarmSeason Season { get; private set; }
         [JsonProperty("level")] public int Level { get; private set; }
         [JsonProperty("title")] public string Title { get; private set; }
@@ -253,6 +255,7 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("serviceOffers")] public System.Collections.Generic.Dictionary<string, FactoryOffer> ServiceOffers { get; private set; }
         [JsonProperty("status")] public System.Collections.Generic.Dictionary<string, FactoryStatus> Status { get; private set; }
         [JsonProperty("inputs")] public System.Collections.Generic.Dictionary<string, int> Inputs { get; private set; }
+        [JsonProperty("boostPrice")] public int BoostPrice { get; private set; }
         [JsonProperty("maintenancePrice")] public int MaintenancePrice { get; private set; }
         [JsonProperty("upgradePrice")] public int UpgradePrice { get; private set; }
         [JsonProperty("wearLimit")] public int WearLimit { get; private set; }
@@ -293,6 +296,8 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FactoryBatch
     {
+        [JsonProperty("pausedAt")] public DateTimeOffset? PausedAt { get; private set; }
+        [JsonProperty("boosted")] public bool Boosted { get; private set; }
         [JsonProperty("startsAt")] public DateTimeOffset? StartsAt { get; private set; }
         [JsonProperty("quality")] public string Quality { get; private set; }
         [JsonProperty("factory")] public string Factory { get; private set; }
@@ -431,8 +436,17 @@ namespace FarmLand.Empire.Networking
         public int Coins { get; private set; }
     }
 
+    public sealed class FarmCropSaleDay
+    {
+        [JsonProperty("day")] public string Day { get; private set; }
+        [JsonProperty("crop")] public string Crop { get; private set; }
+        [JsonProperty("units")] public long Units { get; private set; }
+        [JsonProperty("revenue")] public long Revenue { get; private set; }
+    }
+
     public sealed class FarmMarket
     {
+        [JsonProperty("history")] public FarmCropSaleDay[] History { get; private set; }
         [JsonProperty("sellPrices", Required = Required.Always)]
         public FarmInventory SellPrices { get; private set; }
 

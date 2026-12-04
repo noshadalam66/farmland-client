@@ -79,6 +79,10 @@ namespace FarmLand.Empire.Prototype
         private Button purchaseParcel;
         private VisualElement marketPanel;
         private Foldout financePanel;
+        private Foldout priceHistoryPanel;
+        private DropdownField priceHistoryCrop;
+        private Label priceHistoryDetails;
+        private FarmCropSaleDay[] displayedPriceHistory;
         private Label financeDetails;
         private Foldout progressionPanel;
         private Label progressionRank;
@@ -300,6 +304,14 @@ namespace FarmLand.Empire.Prototype
             financeDetails.style.whiteSpace = WhiteSpace.Normal;
             financePanel.Add(financeDetails);
             marketPanel.Add(financePanel);
+            priceHistoryPanel = new Foldout { text = "Seven-day crop sale history", value = false };
+            priceHistoryCrop = new DropdownField("Crop", new List<string>(Array.ConvertAll(FarmInventory.CropCodes, CropLabel)), 0);
+            priceHistoryDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            priceHistoryCrop.RegisterValueChangedCallback(_ => RenderPriceHistory(farm?.Market?.History));
+            priceHistoryPanel.Add(priceHistoryCrop);
+            priceHistoryPanel.Add(priceHistoryDetails);
+            marketPanel.Add(priceHistoryPanel);
+            displayedPriceHistory = null;
             saleButtons.Clear();
             foreach (string crop in FarmInventory.CropCodes)
             {
@@ -565,6 +577,9 @@ namespace FarmLand.Empire.Prototype
             bool marketAvailable = farm?.Wallet != null && farm.Market != null;
             marketPanel.style.display = marketAvailable ? DisplayStyle.Flex : DisplayStyle.None;
             if (!marketAvailable) return;
+            FarmCropSaleDay[] history = farm.Market.History;
+            priceHistoryPanel.style.display = history != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!ReferenceEquals(history, displayedPriceHistory)) RenderPriceHistory(history);
             FarmFinance finance = farm.Finance;
             financePanel.style.display = finance != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (finance != null)
@@ -584,6 +599,19 @@ namespace FarmLand.Empire.Prototype
                 entry.Value.SetEnabled(!busy && !reloadRequired && pending == null &&
                     price > 0 && farm.Inventory.Count(entry.Key) > 0);
             }
+        }
+
+        private void RenderPriceHistory(FarmCropSaleDay[] history)
+        {
+            displayedPriceHistory = history;
+            int index = priceHistoryCrop.index;
+            if (history == null || index < 0 || index >= FarmInventory.CropCodes.Length) return;
+            string crop = FarmInventory.CropCodes[index];
+            var lines = new List<string>();
+            foreach (FarmCropSaleDay sale in history)
+                if (sale.Crop == crop && sale.Units > 0)
+                    lines.Add($"{sale.Day} UTC · {(double)sale.Revenue / sale.Units:0.##} coins/unit · {sale.Units} sold");
+            priceHistoryDetails.text = lines.Count > 0 ? string.Join("\n", lines) : "No sales in the last seven UTC days.";
         }
 
         private void RenderProgression()
@@ -608,6 +636,16 @@ namespace FarmLand.Empire.Prototype
             foreach (FarmUnlock unlock in progression.Unlocks ?? Array.Empty<FarmUnlock>())
                 if (!unlock.Unlocked) details.Add($"Level {unlock.Level} · {unlock.Name}");
             AddProgressionGoals(details, progression.Achievements);
+            if (progression.Daily != null)
+            {
+                details.Add($"Daily quests reset {progression.Daily.End} UTC");
+                AddProgressionGoals(details, progression.Daily.Goals);
+            }
+            if (progression.Weekly != null)
+            {
+                details.Add($"Weekly quests reset {progression.Weekly.End} UTC");
+                AddProgressionGoals(details, progression.Weekly.Goals);
+            }
             FarmSeason season = progression.Season;
             if (season != null)
             {
@@ -1161,6 +1199,10 @@ namespace FarmLand.Empire.Prototype
                 "factory_needs_maintenance" => "Service the factory before starting another batch.",
                 "factory_upgrade_max" => "This factory is already at its maximum tier.",
                 "factory_queue_full" => "Collect a factory batch to free a queue slot.",
+                "factory_queue_paused" => "Resume production before using this factory action.",
+                "factory_queue_not_paused" => "This factory is already running.",
+                "factory_no_active_batch" => "There is no active batch for this action.",
+                "factory_batch_already_boosted" => "The active batch has already been boosted.",
                 "factory_batch_not_cancellable" => "Only a queued batch that has not started can be cancelled.",
                 "factory_batch_not_ready" => "The next factory batch is still processing.",
                 "factory_storage_full" => "Sell factory goods to free storage.",
