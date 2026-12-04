@@ -4,6 +4,8 @@ namespace FarmLand.Empire.Networking
 {
     public sealed class HarvestLeaderboard
     {
+        [JsonProperty("snapshotDay")] public string SnapshotDay { get; private set; }
+
         [JsonProperty("enabled", Required = Required.Always)]
         public bool Enabled { get; private set; }
 
@@ -22,7 +24,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("name", Required = Required.Always)]
         public string Name { get; private set; }
 
-        [JsonProperty("harvests", Required = Required.Always)]
+        [JsonProperty("score")] public long? Score { get; private set; }
+
+        [JsonProperty("harvests")]
         public long Harvests { get; private set; }
 
         [JsonProperty("isYou", Required = Required.Always)]
