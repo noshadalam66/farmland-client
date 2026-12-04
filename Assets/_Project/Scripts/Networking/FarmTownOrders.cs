@@ -35,6 +35,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("unlocked", Required = Required.Always)]
         public bool Unlocked { get; private set; }
 
+        [JsonProperty("cancelled")] public bool Cancelled { get; private set; }
+
         [JsonProperty("fulfilled", Required = Required.Always)]
         public bool Fulfilled { get; private set; }
     }

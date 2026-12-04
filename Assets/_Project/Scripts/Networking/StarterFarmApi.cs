@@ -736,6 +736,9 @@ namespace FarmLand.Empire.Networking
         public static FarmCommand FulfilTownOrder(int revision, string key, string date) =>
             new FarmCommand("fulfil_town_order", revision, orderKey: key, orderDate: date);
 
+        public static FarmCommand CancelTownOrder(int revision, string key, string date) =>
+            new FarmCommand("cancel_town_order", revision, orderKey: key, orderDate: date);
+
         public static FarmCommand BuildTown(int revision, string building, string site = null)
         {
             if (string.IsNullOrWhiteSpace(building))

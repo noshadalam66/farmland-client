@@ -14,7 +14,7 @@ namespace FarmLand.Empire.Prototype
         private Label townOrdersDate;
         private VisualElement townOrderRows;
         private TownOrderOffer[] displayedOrders;
-        private readonly List<(TownOrderOffer Offer, Button Button)> orderButtons =
+        private readonly List<(TownOrderOffer Offer, Button Button, Button Cancel)> orderButtons =
             new List<(TownOrderOffer, Button)>();
 
         private void BuildTownOrdersPanel()
@@ -47,7 +47,9 @@ namespace FarmLand.Empire.Prototype
                 {
                     var button = new Button(() => FulfilTownOrder(offer.Key));
                     townOrderRows.Add(button);
-                    orderButtons.Add((offer, button));
+                    var cancel = new Button(() => CancelTownOrder(offer)) { text = $"Cancel {offer.Item.Replace('_', ' ')} contract" };
+                    townOrderRows.Add(cancel);
+                    orderButtons.Add((offer, button, cancel));
                 }
             }
 
@@ -58,10 +60,14 @@ namespace FarmLand.Empire.Prototype
                     offer.Channel == "wholesale" ? "Wholesale" : "Town retail";
                 string title = $"{channel} · {offer.Quantity} {offer.Item.Replace('_', ' ')} · {offer.Reward} coins";
                 row.Button.text = offer.Fulfilled ? $"{title} · Filled"
+                    : offer.Cancelled ? $"{title} · Cancelled"
                     : offer.Unlocked ? title : $"{title} · {offer.LockedReason ?? $"Needs {offer.MinimumResidents} residents"}";
-                if (!offer.Fulfilled && !OrderLevelUnlocked(offer))
+                if (!offer.Fulfilled && !offer.Cancelled && !OrderLevelUnlocked(offer))
                     row.Button.text = $"{title} · see Farm progression";
                 row.Button.SetEnabled(CanFulfilOrder(offer));
+                row.Cancel.style.display = offer.Unlocked && OrderLevelUnlocked(offer) && !offer.Fulfilled && !offer.Cancelled
+                    ? DisplayStyle.Flex : DisplayStyle.None;
+                row.Cancel.SetEnabled(CanCancelOrder(offer));
             }
         }
 
@@ -88,10 +94,13 @@ namespace FarmLand.Empire.Prototype
             (offer.Channel != "wholesale" || HasProgressionUnlock("farm_business")) &&
             (offer.Channel != "export" || HasProgressionUnlock("export"));
 
+        private bool CanCancelOrder(TownOrderOffer offer) =>
+            !busy && !reloadRequired && pending == null && farm?.TownOrders != null &&
+            !TownOrderDayEnded() && OrderLevelUnlocked(offer) && offer.Unlocked && !offer.Fulfilled && !offer.Cancelled;
+
         private bool CanFulfilOrder(TownOrderOffer offer)
         {
-            if (busy || reloadRequired || pending != null || farm?.TownOrders == null ||
-                TownOrderDayEnded() || !OrderLevelUnlocked(offer) || !offer.Unlocked || offer.Fulfilled || offer.Quantity <= 0) return false;
+            if (!CanCancelOrder(offer) || offer.Quantity <= 0) return false;
             if (offer.Source == "factory")
                 return farm.Industry?.Stock != null &&
                     farm.Industry.Stock.TryGetValue(offer.Item, out int quantity) && quantity >= offer.Quantity;
@@ -104,6 +113,13 @@ namespace FarmLand.Empire.Prototype
                 _ => 0,
             };
             return stock >= offer.Quantity;
+        }
+
+        private void CancelTownOrder(TownOrderOffer offer)
+        {
+            if (!CanCancelOrder(offer)) return;
+            pending = FarmCommand.CancelTownOrder(farm.Revision, offer.Key, farm.TownOrders.Date);
+            StartCoroutine(Run(pending));
         }
 
         private void FulfilTownOrder(string key)
