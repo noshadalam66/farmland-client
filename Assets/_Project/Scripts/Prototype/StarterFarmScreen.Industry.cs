@@ -127,6 +127,15 @@ namespace FarmLand.Empire.Prototype
                         () => (queue[0].ReadyAt - farm.ServerTime).TotalSeconds <= FarmElapsedSeconds);
                 }
 
+                if (queue.Length > 0 && queue[queue.Length - 1].StartsAt.HasValue)
+                {
+                    DateTimeOffset starts = queue[queue.Length - 1].StartsAt.Value;
+                    if ((starts - farm.ServerTime).TotalSeconds > FarmElapsedSeconds)
+                        AddIndustryButton(panel, "Cancel last queued batch · Refund inputs and fee",
+                            "cancel_factory_batch", factory,
+                            () => (starts - farm.ServerTime).TotalSeconds > FarmElapsedSeconds);
+                }
+
                 foreach (var recipe in industry.Recipes.Where(entry => entry.Value.Factory == factory))
                 {
                     FactoryRecipe details = recipe.Value;

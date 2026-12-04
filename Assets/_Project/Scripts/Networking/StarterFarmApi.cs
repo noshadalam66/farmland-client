@@ -293,6 +293,7 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FactoryBatch
     {
+        [JsonProperty("startsAt")] public DateTimeOffset? StartsAt { get; private set; }
         [JsonProperty("quality")] public string Quality { get; private set; }
         [JsonProperty("factory")] public string Factory { get; private set; }
         [JsonProperty("readyAt")] public DateTimeOffset ReadyAt { get; private set; }

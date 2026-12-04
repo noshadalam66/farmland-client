@@ -1161,6 +1161,7 @@ namespace FarmLand.Empire.Prototype
                 "factory_needs_maintenance" => "Service the factory before starting another batch.",
                 "factory_upgrade_max" => "This factory is already at its maximum tier.",
                 "factory_queue_full" => "Collect a factory batch to free a queue slot.",
+                "factory_batch_not_cancellable" => "Only a queued batch that has not started can be cancelled.",
                 "factory_batch_not_ready" => "The next factory batch is still processing.",
                 "factory_storage_full" => "Sell factory goods to free storage.",
                 "factory_stock_empty" => "That factory product is out of stock.",
