@@ -23,6 +23,8 @@ namespace FarmLand.Empire.Prototype
         private Button payTownBudget;
         private Foldout townServicePanel;
         private TownBuilding[] displayedTownBuildings;
+        private Label townStaffSummary;
+        private readonly List<(Button Button, bool Available)> townStaffControls = new List<(Button, bool)>();
         private readonly List<(Button Button, int Price)> townServiceUpgrades = new List<(Button, int)>();
         private TownSite[] displayedTownSites;
         private const string AutomaticSite = "Starter build without site";
@@ -149,12 +151,21 @@ namespace FarmLand.Empire.Prototype
                 displayedTownBuildings = town.Buildings;
                 townServicePanel.Clear();
                 townServiceUpgrades.Clear();
+                townStaffControls.Clear();
+                townStaffSummary = new Label();
+                townServicePanel.Add(townStaffSummary);
                 foreach (TownBuilding building in town.Buildings)
                 {
                     if (building.Kind != "school" && building.Kind != "college" &&
                         building.Kind != "clinic" && building.Kind != "hospital" && building.Kind != "pharmacy") continue;
                     string name = char.ToUpperInvariant(building.Kind[0]) + building.Kind.Substring(1);
                     townServicePanel.Add(new Label($"{name} · Level {building.Tier}"));
+                    if (building.StaffLimit > 0 && !string.IsNullOrEmpty(building.BuildingId))
+                    {
+                        townServicePanel.Add(new Label($"Staff {building.AssignedStaff}/{building.StaffLimit} · +{building.AssignedStaff * 2} service capacity"));
+                        AddTownStaffControl(building, true, building.AssignedStaff < building.StaffLimit && town.AvailableStaff > 0);
+                        AddTownStaffControl(building, false, building.AssignedStaff > 0);
+                    }
                     if (!building.UpgradePrice.HasValue || string.IsNullOrEmpty(building.BuildingId)) continue;
                     int price = building.UpgradePrice.Value;
                     var button = new Button(() =>
@@ -166,11 +177,26 @@ namespace FarmLand.Empire.Prototype
                     townServicePanel.Add(button);
                     townServiceUpgrades.Add((button, price));
                 }
-                townServicePanel.style.display = townServicePanel.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                townServicePanel.style.display = townServicePanel.childCount > 1 ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
+            townStaffSummary.text = $"Residents available for service staffing: {town.AvailableStaff}";
+            foreach (var control in townStaffControls)
+                control.Button.SetEnabled(control.Available && CanUpgradeTownService(0));
             foreach (var offer in townServiceUpgrades)
                 offer.Button.SetEnabled(CanUpgradeTownService(offer.Price));
+        }
+
+        private void AddTownStaffControl(TownBuilding building, bool assign, bool available)
+        {
+            var button = new Button(() =>
+            {
+                if (!available || !CanUpgradeTownService(0)) return;
+                pending = FarmCommand.ChangeTownStaff(farm.Revision, building.BuildingId, assign);
+                StartCoroutine(Run(pending));
+            }) { text = assign ? $"Assign resident to {building.Kind}" : $"Release resident from {building.Kind}" };
+            townServicePanel.Add(button);
+            townStaffControls.Add((button, available));
         }
 
         private bool CanUpgradeTownService(int price) =>

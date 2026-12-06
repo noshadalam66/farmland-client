@@ -678,6 +678,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("townBuildingId", NullValueHandling = NullValueHandling.Ignore)]
         public string TownBuildingId { get; }
 
+        public static FarmCommand ChangeTownStaff(int revision, string buildingId, bool assign) =>
+            new FarmCommand(assign ? "assign_town_staff" : "release_town_staff", revision, townBuildingId: buildingId);
+
         public static FarmCommand UpgradeTownService(int revision, string buildingId) =>
             new FarmCommand("upgrade_town_service", revision, townBuildingId: buildingId);
 
