@@ -834,6 +834,11 @@ namespace FarmLand.Empire.Prototype
             cropDetails.text = price > 0 ? $"{forecast} · {price} coins per unit" : forecast;
             int? nutrients = ExpansionSelected ? farm.Soil?.Expansion : farm.Soil?.Starter;
             if (nutrients.HasValue) cropDetails.text += $" · Soil nutrients {nutrients}% · Base yield 1";
+            if (farm.CropBiomeGrowthPercent != null && farm.CropBiomeGrowthPercent.TryGetValue(crop, out int growthPercent))
+            {
+                string change = growthPercent < 100 ? "shorter" : "longer";
+                cropDetails.text += $" · {farm.CropBiome} · {Math.Abs(100 - growthPercent)}% {change} growth time";
+            }
             cropDetails.style.display = DisplayStyle.Flex;
         }
 

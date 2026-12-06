@@ -54,6 +54,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("fieldQueueEnabled")]
         public bool FieldQueueEnabled { get; private set; }
 
+        [JsonProperty("cropBiome")] public string CropBiome { get; private set; }
+        [JsonProperty("cropBiomeGrowthPercent")] public System.Collections.Generic.Dictionary<string, int> CropBiomeGrowthPercent { get; private set; }
+
         [JsonProperty("cropGrowthMilliseconds")]
         public System.Collections.Generic.Dictionary<string, int> CropGrowthMilliseconds { get; private set; }
 
