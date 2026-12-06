@@ -1320,6 +1320,8 @@ namespace FarmLand.Empire.Prototype
                 "town_requires_road_extension" => "Build the road extension before adding rowhouses.",
                 "town_requires_utilities" => "Add enough water, power, and wastewater capacity for more homes.",
                 "town_requires_clinic" => "Build a clinic before adding a hospital.",
+                "town_service_not_found" => "This service building cannot be upgraded.",
+                "town_service_max_tier" => "This service building is already fully upgraded.",
                 "town_requires_cottage" => "Build a cottage before adding this building.",
                 "town_requires_building" => "Build the required settlement facility first.",
                 "town_site_required" => "Choose a vacant construction site.",

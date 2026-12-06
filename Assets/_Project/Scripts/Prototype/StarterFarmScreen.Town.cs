@@ -21,6 +21,9 @@ namespace FarmLand.Empire.Prototype
         private Label townSiteSummary;
         private Label townBudgetDetails;
         private Button payTownBudget;
+        private Foldout townServicePanel;
+        private TownBuilding[] displayedTownBuildings;
+        private readonly List<(Button Button, int Price)> townServiceUpgrades = new List<(Button, int)>();
         private TownSite[] displayedTownSites;
         private const string AutomaticSite = "Starter build without site";
         private readonly Dictionary<string, TownSite> townSiteChoices = new Dictionary<string, TownSite>();
@@ -72,6 +75,10 @@ namespace FarmLand.Empire.Prototype
                 townPanel.Add(button);
             }
             townPanel.Add(townStatus);
+            townServicePanel = new Foldout { text = "Schools and healthcare", value = false };
+            displayedTownBuildings = null;
+            townServiceUpgrades.Clear();
+            townPanel.Add(townServicePanel);
             BuildTownOrdersPanel();
             controls.Add(townPanel);
         }
@@ -90,6 +97,7 @@ namespace FarmLand.Empire.Prototype
             if (town == null) return;
             RenderTownSites(town);
             RenderTownBudget(town);
+            RenderTownServiceUpgrades(town);
             townSummary.text = $"Residents: {town.Residents}/{town.HousingCapacity} · Homes: {cottages + CountBuildings(town, "rowhouse") + CountBuildings(town, "apartment")}";
             if (town.Cohorts != null)
                 townSummary.text += $"\nCottage residents: {town.Cohorts.Cottage} · Rowhouse residents: {town.Cohorts.Rowhouse} · Apartment residents: {town.Cohorts.Apartment}";
@@ -133,6 +141,40 @@ namespace FarmLand.Empire.Prototype
                 RenderBuildingOption(town, entry.Kind, entry.Name, constructionButtons[entry.Kind]);
             RenderTownOrders();
         }
+
+        private void RenderTownServiceUpgrades(FarmTown town)
+        {
+            if (!ReferenceEquals(displayedTownBuildings, town.Buildings))
+            {
+                displayedTownBuildings = town.Buildings;
+                townServicePanel.Clear();
+                townServiceUpgrades.Clear();
+                foreach (TownBuilding building in town.Buildings)
+                {
+                    if (building.Kind != "school" && building.Kind != "college" &&
+                        building.Kind != "clinic" && building.Kind != "hospital" && building.Kind != "pharmacy") continue;
+                    string name = char.ToUpperInvariant(building.Kind[0]) + building.Kind.Substring(1);
+                    townServicePanel.Add(new Label($"{name} · Level {building.Tier}"));
+                    if (!building.UpgradePrice.HasValue || string.IsNullOrEmpty(building.BuildingId)) continue;
+                    int price = building.UpgradePrice.Value;
+                    var button = new Button(() =>
+                    {
+                        if (!CanUpgradeTownService(price)) return;
+                        pending = FarmCommand.UpgradeTownService(farm.Revision, building.BuildingId);
+                        StartCoroutine(Run(pending));
+                    }) { text = $"Upgrade {building.Kind} · {price} coins" };
+                    townServicePanel.Add(button);
+                    townServiceUpgrades.Add((button, price));
+                }
+                townServicePanel.style.display = townServicePanel.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+
+            foreach (var offer in townServiceUpgrades)
+                offer.Button.SetEnabled(CanUpgradeTownService(offer.Price));
+        }
+
+        private bool CanUpgradeTownService(int price) =>
+            !busy && !reloadRequired && pending == null && farm != null && farm.Wallet.Coins >= price;
 
         private void RenderBuildingOption(FarmTown town, string kind, string name, Button button)
         {

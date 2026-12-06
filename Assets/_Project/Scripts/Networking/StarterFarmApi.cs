@@ -597,7 +597,7 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FarmCommand
     {
-        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null, string industryCode = null, string townSite = null)
+        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null, string industryCode = null, string townSite = null, string townBuildingId = null)
         {
             if (expectedRevision < 0)
                 throw new ArgumentOutOfRangeException(nameof(expectedRevision));
@@ -614,6 +614,7 @@ namespace FarmLand.Empire.Networking
             ParcelCode = parcelCode;
             IndustryCode = industryCode;
             TownSite = townSite;
+            TownBuildingId = townBuildingId;
             ExpectedRevision = expectedRevision;
             CommandId = Guid.NewGuid();
         }
@@ -673,6 +674,12 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("townSite", NullValueHandling = NullValueHandling.Ignore)]
         public string TownSite { get; }
+
+        [JsonProperty("townBuildingId", NullValueHandling = NullValueHandling.Ignore)]
+        public string TownBuildingId { get; }
+
+        public static FarmCommand UpgradeTownService(int revision, string buildingId) =>
+            new FarmCommand("upgrade_town_service", revision, townBuildingId: buildingId);
 
         public static FarmCommand PayCityServices(int revision) => new FarmCommand("pay_city_services", revision);
 

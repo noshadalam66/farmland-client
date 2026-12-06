@@ -103,6 +103,9 @@ namespace FarmLand.Empire.Networking
 
     public sealed class TownBuilding
     {
+        [JsonProperty("buildingId")] public string BuildingId { get; private set; }
+        [JsonProperty("tier")] public int Tier { get; private set; } = 1;
+        [JsonProperty("upgradePrice")] public int? UpgradePrice { get; private set; }
         [JsonProperty("kind", Required = Required.Always)]
         public string Kind { get; private set; }
     }
