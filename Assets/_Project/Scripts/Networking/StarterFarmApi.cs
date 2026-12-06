@@ -853,12 +853,13 @@ namespace FarmLand.Empire.Networking
             });
         }
 
-        public IEnumerator LoadHarvestLeaderboard(string idToken, Action<long, HarvestLeaderboard> complete, string category = null, string period = null, string date = null)
+        public IEnumerator LoadHarvestLeaderboard(string idToken, Action<long, HarvestLeaderboard> complete, string category = null, string period = null, string date = null, bool regional = false)
         {
             string route = category == null ? "/v1/leaderboard/harvests"
                 : "/v1/leaderboard/empires/" + Uri.EscapeDataString(category);
             if (category != null && period != null) route += "?period=" + Uri.EscapeDataString(period);
             if (category != null && period != null && date != null) route += "&date=" + Uri.EscapeDataString(date);
+            if (category != null && regional) route += (period == null ? "?" : "&") + "scope=region";
             return SendRequest(UnityWebRequest.kHttpVerbGET, route, idToken, null, request =>
             {
                 HarvestLeaderboard board = null;

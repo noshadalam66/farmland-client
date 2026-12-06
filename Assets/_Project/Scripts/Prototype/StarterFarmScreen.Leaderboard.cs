@@ -16,6 +16,7 @@ namespace FarmLand.Empire.Prototype
         private Button leaderboardVisibility;
         private DropdownField leaderboardCategory;
         private DropdownField leaderboardPeriod;
+        private DropdownField leaderboardScope;
         private Button previousRankingPeriod;
         private Button currentRankingPeriod;
         private DateTime? rankingAnchor;
@@ -41,6 +42,9 @@ namespace FarmLand.Empire.Prototype
                 StartCoroutine(RefreshLeaderboard(null));
             });
             leaderboardPanel.Add(leaderboardCategory);
+            leaderboardScope = new DropdownField("Scope", new List<string> { "Global", "My world region" }, 0);
+            leaderboardScope.RegisterValueChangedCallback(_ => StartCoroutine(RefreshLeaderboard(null)));
+            leaderboardPanel.Add(leaderboardScope);
             leaderboardPeriod = new DropdownField("Period", new List<string> { "Live", "Weekly", "Monthly", "Seasonal" }, 0);
             leaderboardPeriod.RegisterValueChangedCallback(_ =>
             {
@@ -80,6 +84,8 @@ namespace FarmLand.Empire.Prototype
         {
             bool empire = leaderboardCategory.index > 0;
             bool historic = empire && leaderboardPeriod.index > 0;
+            leaderboardScope.style.display = empire ? DisplayStyle.Flex : DisplayStyle.None;
+            leaderboardScope.SetEnabled(!busy);
             leaderboardPeriod.style.display = empire ? DisplayStyle.Flex : DisplayStyle.None;
             previousRankingPeriod.style.display = historic ? DisplayStyle.Flex : DisplayStyle.None;
             currentRankingPeriod.style.display = historic && rankingAnchor.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
@@ -136,7 +142,7 @@ namespace FarmLand.Empire.Prototype
 
                 HarvestLeaderboard board = null;
                 yield return WithAccountToken((token, result) =>
-                    api.LoadHarvestLeaderboard(token, (code, value) => { board = value; result(code); }, category, period, date), _ => { });
+                    api.LoadHarvestLeaderboard(token, (code, value) => { board = value; result(code); }, category, period, date, leaderboardScope.index == 1), _ => { });
                 DisplayLeaderboard(board);
                 if (board == null)
                     leaderboardStatus.text = "Rankings unavailable. Refresh to try again.";
@@ -184,6 +190,8 @@ namespace FarmLand.Empire.Prototype
             if (!string.IsNullOrEmpty(board.SnapshotDay)) leaderboardStatus.text += $" Snapshot {board.SnapshotDay} UTC.";
             else if (leaderboardCategory.index > 0 && leaderboardPeriod.index > 0)
                 leaderboardStatus.text += " No published snapshot for this period.";
+            if (board.Scope == "region" && string.IsNullOrEmpty(board.RegionId))
+                leaderboardStatus.text += " Generate a world in a supported region to join regional rankings.";
             leaderboardVisibility.text = board.Enabled ? "Hide my farm" : "Join leaderboard";
             if (board.YourRank != null) personalRank.text = $"Your rank: {RankLabel(board.YourRank)}";
             else if (board.Enabled) personalRank.text = "No personal rank for this category yet.";
