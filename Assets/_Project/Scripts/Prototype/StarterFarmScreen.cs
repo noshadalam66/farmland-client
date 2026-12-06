@@ -90,6 +90,8 @@ namespace FarmLand.Empire.Prototype
         private Foldout progressionPanel;
         private Label progressionRank;
         private Label progressionDetails;
+        private Button claimDailyQuest;
+        private Button claimWeeklyQuest;
         private Button claimSeason;
         private Button claimPrestige;
         private FarmProgression displayedProgression;
@@ -342,8 +344,12 @@ namespace FarmLand.Empire.Prototype
             progressionDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             progressionPanel.Add(progressionRank);
             progressionPanel.Add(progressionDetails);
+            claimDailyQuest = new Button(() => ClaimRecurringQuest(false));
+            claimWeeklyQuest = new Button(() => ClaimRecurringQuest(true));
             claimSeason = new Button(() => ClaimProgressionReward(false));
             claimPrestige = new Button(() => ClaimProgressionReward(true));
+            progressionPanel.Add(claimDailyQuest);
+            progressionPanel.Add(claimWeeklyQuest);
             progressionPanel.Add(claimSeason);
             progressionPanel.Add(claimPrestige);
             controls.Add(progressionPanel);
@@ -627,6 +633,8 @@ namespace FarmLand.Empire.Prototype
             progressionPanel.style.display = progression != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (progression == null) return;
             bool canAct = !busy && !reloadRequired && pending == null;
+            RenderQuestClaim(claimDailyQuest, "daily", progression.Daily, canAct);
+            RenderQuestClaim(claimWeeklyQuest, "weekly", progression.Weekly, canAct);
             claimSeason.SetEnabled(canAct && progression.Season?.CanClaim == true);
             claimPrestige.SetEnabled(canAct && progression.CanPrestige);
             if (ReferenceEquals(progression, displayedProgression)) return;
@@ -673,6 +681,23 @@ namespace FarmLand.Empire.Prototype
         {
             FarmUnlock[] unlocks = farm?.Progression?.Unlocks;
             return unlocks == null || Array.Find(unlocks, entry => entry.Key == key)?.Unlocked != false;
+        }
+
+        private static void RenderQuestClaim(Button button, string period, FarmSeason quest, bool canAct)
+        {
+            button.style.display = quest?.Reward > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            button.SetEnabled(canAct && quest?.CanClaim == true);
+            if (quest != null)
+                button.text = quest.Claimed ? $"{char.ToUpperInvariant(period[0])}{period.Substring(1)} reward claimed"
+                    : $"Claim {period} quest reward · {quest.Reward} coins";
+        }
+
+        private void ClaimRecurringQuest(bool weekly)
+        {
+            FarmSeason quest = weekly ? farm?.Progression?.Weekly : farm?.Progression?.Daily;
+            if (busy || reloadRequired || pending != null || quest?.CanClaim != true) return;
+            pending = FarmCommand.ClaimRecurringQuest(farm.Revision, weekly);
+            StartCoroutine(Run(pending));
         }
 
         private void ClaimProgressionReward(bool prestige)
@@ -1297,6 +1322,8 @@ namespace FarmLand.Empire.Prototype
                 "town_site_disconnected" => "Build a bridge to reach the east district.",
                 "city_budget_already_paid" => "City services are funded for this week.",
                 "progression_locked" => "Check Farm progression for this feature’s required level.",
+                "quest_not_ready" => "Complete the quest goals first.",
+                "quest_already_claimed" => "This quest reward was already claimed.",
                 "season_not_ready" => "Complete the seasonal goals first.",
                 "season_already_claimed" => "The season reward has already been claimed.",
                 "prestige_not_ready" => "Earn more XP before claiming prestige.",

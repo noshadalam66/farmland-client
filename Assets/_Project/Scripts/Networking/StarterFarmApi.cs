@@ -679,6 +679,9 @@ namespace FarmLand.Empire.Networking
         public static FarmCommand BuyWorldParcel(int revision, string parcelCode) =>
             new FarmCommand("buy_world_parcel", revision, parcelCode: parcelCode);
 
+        public static FarmCommand ClaimRecurringQuest(int revision, bool weekly) =>
+            new FarmCommand(weekly ? "claim_weekly_quest" : "claim_daily_quest", revision);
+
         public static FarmCommand ClaimSeason(int revision) => new FarmCommand("claim_season", revision);
         public static FarmCommand ClaimPrestige(int revision) => new FarmCommand("claim_prestige", revision);
 
