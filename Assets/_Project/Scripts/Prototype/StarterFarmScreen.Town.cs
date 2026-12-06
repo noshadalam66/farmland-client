@@ -19,6 +19,9 @@ namespace FarmLand.Empire.Prototype
         private Label townMoveIn;
         private DropdownField townSitePicker;
         private Label townSiteSummary;
+        private Foldout townSiteMap;
+        private Label townPlacementSelection;
+        private readonly Dictionary<string, Button> townSiteMapButtons = new Dictionary<string, Button>();
         private Label townBudgetDetails;
         private Button payTownBudget;
         private Foldout townServicePanel;
@@ -68,6 +71,10 @@ namespace FarmLand.Empire.Prototype
             townPanel.Add(payTownBudget);
             townPanel.Add(townSitePicker);
             townPanel.Add(townSiteSummary);
+            townSiteMap = new Foldout { text = "District site map", value = false };
+            townPanel.Add(townSiteMap);
+            townPlacementSelection = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            townPanel.Add(townPlacementSelection);
             constructionButtons.Clear();
             foreach (var entry in buildingLabels)
             {
@@ -245,25 +252,65 @@ namespace FarmLand.Empire.Prototype
             townSitePicker.style.display = town.Sites != null && farm.Expansion?.Owned == true
                 ? DisplayStyle.Flex : DisplayStyle.None;
             townSiteSummary.style.display = townSitePicker.style.display;
-            if (ReferenceEquals(displayedTownSites, town.Sites)) return;
-            displayedTownSites = town.Sites;
+            townSiteMap.style.display = townSitePicker.style.display;
+            townPlacementSelection.style.display = townSitePicker.style.display;
+            if (!ReferenceEquals(displayedTownSites, town.Sites))
+                RebuildTownSiteMap(town.Sites);
+
+            townSitePicker.SetEnabled(!busy);
+            townPlacementSelection.text = townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite site)
+                ? $"Selected site: {townSitePicker.value} · {site.Zone} zoning"
+                : string.Empty;
+            foreach (var entry in townSiteMapButtons)
+            {
+                bool selected = entry.Key == townSitePicker.value;
+                entry.Value.SetEnabled(!busy && !selected);
+            }
+        }
+
+        private void RebuildTownSiteMap(TownSite[] sites)
+        {
+            displayedTownSites = sites;
             string selected = townSitePicker.value;
             townSiteChoices.Clear();
+            townSiteMapButtons.Clear();
+            townSiteMap.Clear();
             var choices = new List<string> { AutomaticSite };
-            var occupied = new List<string>();
             bool eastConnected = false;
-            foreach (TownSite site in town.Sites ?? Array.Empty<TownSite>())
+            foreach (string district in new[] { "west", "east" })
             {
-                if (site.District == "east" && site.Connected && !site.BridgeOnly) eastConnected = true;
-                if (site.OccupiedBy != null)
-                    occupied.Add($"{site.Site} · {site.OccupiedBy.Replace('_', ' ')}");
-                if (!site.Connected || site.OccupiedBy != null) continue;
-                string label = site.BridgeOnly ? "Bridge crossing" : $"{site.District} · {site.Site}";
-                townSiteChoices.Add(label, site);
-                choices.Add(label);
+                townSiteMap.Add(new Label(district == "west" ? "West district" : "East district"));
+                var zones = new Dictionary<string, VisualElement>();
+                foreach (TownSite site in sites ?? Array.Empty<TownSite>())
+                {
+                    if (site.District != district) continue;
+                    if (district == "east" && site.Connected && !site.BridgeOnly) eastConnected = true;
+                    if (!zones.TryGetValue(site.Zone, out VisualElement row))
+                    {
+                        townSiteMap.Add(new Label(site.Zone));
+                        row = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
+                        townSiteMap.Add(row);
+                        zones.Add(site.Zone, row);
+                    }
+
+                    string siteName = site.BridgeOnly ? "Bridge crossing" : site.Site;
+                    string label = site.BridgeOnly ? siteName : $"{district} · {siteName}";
+                    bool available = site.Connected && site.OccupiedBy == null;
+                    string status = site.OccupiedBy?.Replace('_', ' ') ?? (available ? "Vacant" : "Disconnected");
+                    var cell = new Button(() => townSitePicker.value = label)
+                    {
+                        text = $"{siteName} · {status}",
+                        style = { whiteSpace = WhiteSpace.Normal, minHeight = 36 }
+                    };
+                    cell.SetEnabled(available);
+                    row.Add(cell);
+                    if (!available) continue;
+                    townSiteChoices.Add(label, site);
+                    townSiteMapButtons.Add(label, cell);
+                    choices.Add(label);
+                }
             }
             townSiteSummary.text = eastConnected ? "East district connected" : "East district requires a bridge";
-            if (occupied.Count > 0) townSiteSummary.text += "\n" + string.Join("\n", occupied);
             townSitePicker.choices = choices;
             townSitePicker.SetValueWithoutNotify(choices.Contains(selected) ? selected : AutomaticSite);
         }
