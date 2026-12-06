@@ -895,6 +895,10 @@ namespace FarmLand.Empire.Networking
                 request => complete(request.responseCode));
         }
 
+        public IEnumerator DeleteAccount(string idToken, Action<long> complete) =>
+            SendRequest(UnityWebRequest.kHttpVerbPOST, "/v1/account/delete", idToken, "{\"confirm\":true}",
+                request => complete(request.responseCode));
+
         public IEnumerator SetLeaderboardVisibility(string idToken, bool enabled, Action<long> complete)
         {
             string body = enabled ? "{\"enabled\":true}" : "{\"enabled\":false}";

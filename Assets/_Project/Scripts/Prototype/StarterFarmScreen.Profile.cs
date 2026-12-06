@@ -31,7 +31,41 @@ namespace FarmLand.Empire.Prototype
                     StartCoroutine(LoadOrSaveProfile(false));
             });
             controls.Add(panel);
+            var privacy = new Foldout { text = "Account and privacy", value = false };
+            privacy.Add(new Label("Deleting your account removes your profile, farm progress, and generated world.")
+                { style = { whiteSpace = WhiteSpace.Normal } });
+            privacy.Add(new Label("Sign in again before deleting if you have been signed in for more than five minutes.")
+                { style = { whiteSpace = WhiteSpace.Normal } });
+            privacy.Add(new Button(() => StartCoroutine(DeletePlayerAccount())) { text = "Permanently delete account" });
+            controls.Add(privacy);
             DisplayProfile(null);
+        }
+
+        private IEnumerator DeletePlayerAccount()
+        {
+            if (busy || pending != null || session?.SignedIn != true) yield break;
+            busy = true;
+            Render();
+            status.text = "Deleting your account…";
+            try
+            {
+                long code = 0;
+                yield return WithAccountToken((token, complete) =>
+                    api.DeleteAccount(token, complete), value => code = value);
+                if (code == 204) SignOut();
+                status.text = code switch
+                {
+                    204 => "Your account was deleted.",
+                    403 => "Sign out and sign in again to confirm account deletion.",
+                    409 => "Wait for terrain generation to finish before deleting your account.",
+                    _ => "Deletion could not be confirmed. Try again."
+                };
+            }
+            finally
+            {
+                busy = false;
+                Render();
+            }
         }
 
         private IEnumerator LoadOrSaveProfile(bool save)
