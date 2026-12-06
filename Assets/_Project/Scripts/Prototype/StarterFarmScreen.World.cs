@@ -38,6 +38,8 @@ namespace FarmLand.Empire.Prototype
         private string failedWorldRequestId;
         private string cancellableWorldRequestId;
         private Button cancelTerrain;
+        private Foldout deleteWorldPanel;
+        private string deletableWorldId;
         private const double WorldPollSeconds = 5;
         private const double WorldRetrySeconds = 15;
         private double? nextWorldCheck;
@@ -93,6 +95,12 @@ namespace FarmLand.Empire.Prototype
             cancelTerrain = new Button(CancelTerrain) { text = "Cancel terrain request" };
             cancelTerrain.style.display = DisplayStyle.None;
             worldPanel.Add(cancelTerrain);
+            deleteWorldPanel = new Foldout { text = "Delete generated world", value = false };
+            deleteWorldPanel.Add(new Label("This permanently removes this terrain and its parcel ownership. Your farm progress stays on your account.")
+                { style = { whiteSpace = WhiteSpace.Normal } });
+            deleteWorldPanel.Add(new Button(() => StartCoroutine(DeleteWorld())) { text = "Permanently delete world" });
+            worldPanel.Add(deleteWorldPanel);
+            SetDeletableWorld(null);
             worldPanel.Add(new Button(() => StartCoroutine(RunWorld(null))) { text = "Check world" });
             worldStatus = new Label();
             worldStatus.style.whiteSpace = WhiteSpace.Normal;
@@ -330,6 +338,43 @@ namespace FarmLand.Empire.Prototype
             StartCoroutine(RunWorld(body.ToString(Formatting.None), cancellation: true));
         }
 
+        private void SetDeletableWorld(string worldId)
+        {
+            if (deletableWorldId != worldId) deleteWorldPanel?.SetValueWithoutNotify(false);
+            deletableWorldId = worldId;
+            if (deleteWorldPanel != null)
+                deleteWorldPanel.style.display = worldId == null ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private IEnumerator DeleteWorld()
+        {
+            if (busy || pending != null || session?.SignedIn != true || deletableWorldId == null) yield break;
+            var payload = new JObject { ["worldId"] = deletableWorldId };
+            busy = true;
+            Render();
+            worldStatus.text = "Deleting world…";
+            try
+            {
+                long code = 0;
+                yield return WorldRequest("/v1/world/delete", payload.ToString(Formatting.None), (status, _) => code = status);
+                if (code != 204)
+                {
+                    worldStatus.text = "Could not confirm deletion. Check your world or retry.";
+                    yield break;
+                }
+                ClearTerrainView();
+                SetDeletableWorld(null);
+                ResetWorldParcels();
+                selectionKey = null;
+                worldStatus.text = "World deleted. You can select another area.";
+            }
+            finally
+            {
+                busy = false;
+                Render();
+            }
+        }
+
         private IEnumerator RunWorld(string payload, bool automatic = false, bool cancellation = false)
         {
             if (busy || session?.SignedIn != true) yield break;
@@ -350,6 +395,9 @@ namespace FarmLand.Empire.Prototype
                 {
                     failedWorldRequestId = null;
                     SetCancellableWorld(null);
+                    SetDeletableWorld(null);
+                    ClearTerrainView();
+                    ResetWorldParcels();
                     worldParcelsPanel.style.display = DisplayStyle.None;
                     savedWorldLocation.text = string.Empty;
                     worldStatus.text = "No world selected. Enter the center of the pilot area.";
@@ -381,6 +429,10 @@ namespace FarmLand.Empire.Prototype
                 string worldState = (string)world?["status"];
                 SetCancellableWorld((worldState == "queued" || worldState == "generating") &&
                     Guid.TryParse((string)world["requestId"], out Guid requestId) ? requestId.ToString() : null);
+                string readyId = worldState == "ready" && Guid.TryParse((string)world["worldId"], out Guid worldId)
+                    ? worldId.ToString() : null;
+                if (deletableWorldId != readyId && terrainView != null) ClearTerrainView(clearDetails: false);
+                SetDeletableWorld(readyId);
                 failedWorldRequestId = worldState == "failed" && Guid.TryParse((string)world["requestId"], out Guid failedId)
                     ? failedId.ToString() : null;
 

@@ -434,6 +434,7 @@ namespace FarmLand.Empire.Prototype
             selectionKey = null;
             failedWorldRequestId = null;
             SetCancellableWorld(null);
+            SetDeletableWorld(null);
             ResetWorldParcels();
             farm = null;
             if (plotSelector != null) plotSelector.index = 0;
