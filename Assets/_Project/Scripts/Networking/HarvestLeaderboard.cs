@@ -4,6 +4,8 @@ namespace FarmLand.Empire.Networking
 {
     public sealed class HarvestLeaderboard
     {
+        [JsonProperty("category")] public string Category { get; private set; }
+
         [JsonProperty("breakdown")] public ScoreComponent[] Breakdown { get; private set; }
 
         [JsonProperty("snapshotDay")] public string SnapshotDay { get; private set; }
@@ -27,6 +29,8 @@ namespace FarmLand.Empire.Networking
 
     public sealed class HarvestRank
     {
+        [JsonProperty("publicId")] public string PublicId { get; private set; }
+
         [JsonProperty("rank", Required = Required.Always)]
         public int Rank { get; private set; }
 

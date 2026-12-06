@@ -197,7 +197,38 @@ namespace FarmLand.Empire.Prototype
 
             if (board.Entries.Length == 0) leaderboardRows.Add(new Label("No ranked farms yet."));
             foreach (HarvestRank entry in board.Entries)
+            {
                 leaderboardRows.Add(new Label(RankLabel(entry) + (entry.IsYou ? " · You" : string.Empty)));
+                if (!entry.IsYou && !string.IsNullOrEmpty(entry.PublicId) && !string.IsNullOrEmpty(board.Category))
+                    leaderboardRows.Add(new Button(() => StartCoroutine(ReportRanking(board, entry)))
+                    {
+                        text = $"Report suspicious score for {entry.Name}"
+                    });
+            }
+        }
+
+        private IEnumerator ReportRanking(HarvestLeaderboard board, HarvestRank entry)
+        {
+            if (busy || session?.SignedIn != true || displayedLeaderboard != board) yield break;
+            busy = true;
+            UpdateLeaderboardPeriodControls();
+            Render();
+            leaderboardStatus.text = "Sending report…";
+            try
+            {
+                long statusCode = 0;
+                yield return WithAccountToken((token, result) =>
+                    api.ReportLeaderboardScore(token, entry.PublicId, board.Category, result), value => statusCode = value);
+                if (displayedLeaderboard == board)
+                    leaderboardStatus.text = statusCode == 204 ? $"Report received for {entry.Name}."
+                        : "Could not send report. Refresh rankings and try again.";
+            }
+            finally
+            {
+                busy = false;
+                UpdateLeaderboardPeriodControls();
+                Render();
+            }
         }
 
         private static string RankLabel(HarvestRank entry) =>

@@ -871,6 +871,13 @@ namespace FarmLand.Empire.Networking
             });
         }
 
+        public IEnumerator ReportLeaderboardScore(string idToken, string publicId, string category, Action<long> complete)
+        {
+            string body = JsonConvert.SerializeObject(new { publicId, category });
+            return SendRequest(UnityWebRequest.kHttpVerbPOST, "/v1/leaderboard/reports", idToken, body,
+                request => complete(request.responseCode));
+        }
+
         public IEnumerator SetLeaderboardVisibility(string idToken, bool enabled, Action<long> complete)
         {
             string body = enabled ? "{\"enabled\":true}" : "{\"enabled\":false}";
