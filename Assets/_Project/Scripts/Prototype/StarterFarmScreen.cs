@@ -730,6 +730,7 @@ namespace FarmLand.Empire.Prototype
 
         private void SetPlotSelection(bool selecting, bool both = false)
         {
+            if (selecting) selectingTownSite = false;
             if (selecting && (busy || reloadRequired || pending != null || farm?.Expansion?.Owned != true)) return;
             selectingPlot = selecting;
             selectingBothPlots = selecting && both;
@@ -743,8 +744,9 @@ namespace FarmLand.Empire.Prototype
 
         private void SelectPlotFromScene(ClickEvent click)
         {
-            if (!selectingPlot || busy || click.button != 0 || click.target is not VisualElement root ||
+            if (busy || click.button != 0 || click.target is not VisualElement root ||
                 root != click.currentTarget) return;
+            if (TrySelectTownSiteInScene(root, click.position) || !selectingPlot) return;
             int index = PlotAt(root, click.position);
             if (index < 0) return;
             if (!selectingBothPlots)

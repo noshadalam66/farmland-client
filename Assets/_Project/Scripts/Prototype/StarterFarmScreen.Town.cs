@@ -21,6 +21,13 @@ namespace FarmLand.Empire.Prototype
         private Label townSiteSummary;
         private Foldout townSiteMap;
         private Label townPlacementSelection;
+        private Button selectTownSiteInScene;
+        private bool selectingTownSite;
+        private Transform townSiteGeometry;
+        private TownSite[] renderedTownSiteGeometry;
+        private readonly List<(TownSite Site, BoxCollider Collider, Renderer Renderer)> townSceneSites =
+            new List<(TownSite, BoxCollider, Renderer)>();
+        private readonly MaterialPropertyBlock townSiteColors = new MaterialPropertyBlock();
         private readonly Dictionary<string, Button> townSiteMapButtons = new Dictionary<string, Button>();
         private Label townBudgetDetails;
         private Button payTownBudget;
@@ -75,6 +82,21 @@ namespace FarmLand.Empire.Prototype
             townPanel.Add(townSiteMap);
             townPlacementSelection = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             townPanel.Add(townPlacementSelection);
+            selectTownSiteInScene = new Button(() =>
+            {
+                selectingTownSite = !selectingTownSite;
+                if (selectingTownSite) SetPlotSelection(false);
+                RenderTown();
+            });
+            townPanel.Add(selectTownSiteInScene);
+            townPanel.RegisterValueChangedCallback(change =>
+            {
+                if (change.target == townPanel && !change.newValue)
+                {
+                    selectingTownSite = false;
+                    RenderTown();
+                }
+            });
             constructionButtons.Clear();
             foreach (var entry in buildingLabels)
             {
@@ -103,6 +125,7 @@ namespace FarmLand.Empire.Prototype
                 for (int i = 0; i < cottageGeometry.Length; i++)
                     if (cottageGeometry[i] != null) SetVisible(cottageGeometry[i], i < cottages);
             RenderServiceGeometry(town);
+            RenderTownSiteGeometry(town);
             if (town == null) return;
             RenderTownSites(town);
             RenderTownBudget(town);
@@ -254,6 +277,10 @@ namespace FarmLand.Empire.Prototype
             townSiteSummary.style.display = townSitePicker.style.display;
             townSiteMap.style.display = townSitePicker.style.display;
             townPlacementSelection.style.display = townSitePicker.style.display;
+            selectTownSiteInScene.style.display = townSiteGeometry != null && townSiteGeometry.gameObject.activeInHierarchy
+                ? DisplayStyle.Flex : DisplayStyle.None;
+            selectTownSiteInScene.text = selectingTownSite ? "Cancel scene site selection" : "Select site in the scene";
+            selectTownSiteInScene.SetEnabled(!busy);
             if (!ReferenceEquals(displayedTownSites, town.Sites))
                 RebuildTownSiteMap(town.Sites);
 
@@ -378,6 +405,102 @@ namespace FarmLand.Empire.Prototype
             townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite site);
             pending = FarmCommand.BuildTown(farm.Revision, kind, site?.Site);
             StartCoroutine(Run(pending));
+        }
+
+        private void RenderTownSiteGeometry(FarmTown town)
+        {
+            TownSite[] sites = farm?.Expansion?.Owned == true ? town?.Sites : null;
+            if (sites == null || fixedFarm == null || roadGeometry == null)
+            {
+                if (townSiteGeometry != null) townSiteGeometry.gameObject.SetActive(false);
+                selectingTownSite = false;
+                return;
+            }
+
+            if (townSiteGeometry == null)
+            {
+                townSiteGeometry = new GameObject("District construction sites").transform;
+                townSiteGeometry.SetParent(fixedFarm.transform, false);
+            }
+            townSiteGeometry.gameObject.SetActive(true);
+            if (!ReferenceEquals(renderedTownSiteGeometry, sites))
+            {
+                renderedTownSiteGeometry = sites;
+                foreach (var marker in townSceneSites)
+                {
+                    marker.Collider.gameObject.SetActive(false);
+                    Destroy(marker.Collider.gameObject);
+                }
+                townSceneSites.Clear();
+                var zones = new Dictionary<string, int>();
+                var positions = new Dictionary<string, int>();
+                Material material = roadGeometry.GetComponent<Renderer>().sharedMaterial;
+                foreach (TownSite site in sites)
+                {
+                    if (!zones.ContainsKey(site.Zone)) zones.Add(site.Zone, zones.Count);
+                    string districtZone = site.District + site.Zone;
+                    positions.TryGetValue(districtZone, out int column);
+                    positions[districtZone] = column + 1;
+                    bool occupied = site.OccupiedBy != null;
+                    var marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    marker.name = site.OccupiedBy ?? site.Site;
+                    marker.transform.SetParent(townSiteGeometry, false);
+                    float height = occupied ? 0.42f : 0.08f;
+                    marker.transform.localPosition = new Vector3(
+                        (site.District == "west" ? -3.8f : 0.4f) + column * 0.44f, height / 2, 3.8f + zones[site.Zone] * 0.34f);
+                    marker.transform.localScale = new Vector3(0.37f, height, 0.29f);
+                    var renderer = marker.GetComponent<Renderer>();
+                    renderer.sharedMaterial = material;
+                    townSceneSites.Add((site, marker.GetComponent<BoxCollider>(), renderer));
+                }
+            }
+
+            townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite selected);
+            foreach (var marker in townSceneSites)
+            {
+                Color color = marker.Site.Site == selected?.Site ? new Color(1f, 0.76f, 0.25f)
+                    : marker.Site.OccupiedBy != null ? new Color(0.78f, 0.57f, 0.36f)
+                    : marker.Site.Connected ? new Color(0.40f, 0.65f, 0.46f) : new Color(0.38f, 0.40f, 0.42f);
+                townSiteColors.SetColor("_Color", color);
+                townSiteColors.SetColor("_BaseColor", color);
+                marker.Renderer.SetPropertyBlock(townSiteColors);
+            }
+        }
+
+        private bool TrySelectTownSiteInScene(VisualElement root, Vector2 point)
+        {
+            if (!selectingTownSite) return false;
+            if (plotCamera == null || townSiteGeometry == null || !townSiteGeometry.gameObject.activeInHierarchy) return true;
+            Rect bounds = root.worldBound;
+            if (!bounds.Contains(point) || bounds.width <= 0 || bounds.height <= 0) return true;
+            Ray ray = plotCamera.ViewportPointToRay(new Vector3(
+                (point.x - bounds.xMin) / bounds.width, 1 - (point.y - bounds.yMin) / bounds.height, 0));
+            float nearest = plotCamera.farClipPlane;
+            TownSite selected = null;
+            foreach (var marker in townSceneSites)
+            {
+                if (marker.Collider.Raycast(ray, out RaycastHit hit, nearest))
+                {
+                    nearest = hit.distance;
+                    selected = marker.Site;
+                }
+            }
+            if (selected == null) return true;
+            if (!selected.Connected || selected.OccupiedBy != null)
+            {
+                status.text = selected.OccupiedBy != null ? "Choose a vacant construction site."
+                    : "Build a bridge to connect this construction site.";
+                return true;
+            }
+            foreach (var choice in townSiteChoices)
+            {
+                if (choice.Value.Site != selected.Site) continue;
+                selectingTownSite = false;
+                townSitePicker.value = choice.Key;
+                RenderTown();
+                break;
+            }
+            return true;
         }
 
         private void RenderServiceGeometry(FarmTown town)
