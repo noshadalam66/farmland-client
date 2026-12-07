@@ -73,7 +73,7 @@ namespace FarmLand.Empire.Prototype
         private void ShowWorldParcels(JArray parcels)
         {
             worldParcelsStatus.text = parcels.Count == 0 ? "This saved world predates land parcels."
-                : farm?.Expansion?.Owned == true ? "Parcel grid · northwest origin"
+                : farm?.Expansion?.Owned == true ? "Buy available parcels to expand your territory."
                 : "Buy the farm expansion to unlock world parcels.";
             for (int y = 0; y < 4; y++)
             {
@@ -84,7 +84,7 @@ namespace FarmLand.Empire.Prototype
                     JObject parcel = parcels.OfType<JObject>().FirstOrDefault(entry => entry.Value<string>("code") == code);
                     if (parcel == null) continue;
                     string state = parcel.Value<bool>("owned") ? "Owned" : parcel.Value<bool>("reserved") ? "Farm"
-                        : parcel.Value<bool>("eligible") ? "For sale" : "Closed";
+                        : ParcelAvailable(parcel) ? "For sale" : parcel.Value<bool>("eligible") ? "Out of reach" : "Closed";
                     var button = new Button(() => ShowParcelDetails(parcel))
                     {
                         text = $"{code}\n{state}", style = { flexGrow = 1, flexBasis = 0, minHeight = 40 },
@@ -102,9 +102,11 @@ namespace FarmLand.Empire.Prototype
             bool owned = parcel.Value<bool>("owned");
             bool eligible = parcel.Value<bool>("eligible");
             bool reserved = parcel.Value<bool>("reserved");
+            bool available = ParcelAvailable(parcel);
             int price = parcel.Value<int>("price");
             string details = owned ? "Owned" : reserved ? "Reserved for the starter farm"
-                : eligible ? $"{price} coins" : "Terrain unsuitable or not verified";
+                : available ? $"{price} coins" : eligible ? "Expand from your farm or owned land to reach this parcel"
+                : "Terrain unsuitable or not verified";
             var overview = TerrainPackage.ReadOverview(parcel["overview"] as JObject);
             if (overview != null) details += "\n" + FormatTerrainOverview(overview);
             JToken road = parcel["nearestRoadMeters"];
@@ -121,9 +123,12 @@ namespace FarmLand.Empire.Prototype
             else if (soil?.Type == JTokenType.Null)
                 details += "\nNo unambiguous soil map unit at the parcel center";
             worldParcelDetails.Add(new Label($"Parcel {code} · {details}") { style = { whiteSpace = WhiteSpace.Normal } });
-            if (eligible && !owned && farm?.Expansion?.Owned == true)
+            if (available && !owned && farm?.Expansion?.Owned == true)
                 worldParcelDetails.Add(new Button(() => StartCoroutine(PurchaseWorldParcel(code, price))) { text = $"Buy parcel {code}" });
         }
+
+        private static bool ParcelAvailable(JObject parcel) =>
+            parcel.Value<bool?>("available") ?? parcel.Value<bool>("eligible");
 
         private IEnumerator PurchaseWorldParcel(string code, int price)
         {

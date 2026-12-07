@@ -1323,6 +1323,7 @@ namespace FarmLand.Empire.Prototype
                 "insufficient_crop" => "There is no stock left to sell.",
                 "insufficient_coins" => "Earn more coins by selling crops.",
                 "parcel_already_owned" => "That parcel is already owned.",
+                "world_parcel_disconnected" => "Choose a parcel connected to your farm or owned land.",
                 "world_parcel_unavailable" => "This parcel is unavailable. Check the terrain and own the farm expansion first.",
                 "parcel_not_owned" => "Buy the parcel before planting there.",
                 "animal_treatment_unneeded" => "This animal does not need treatment.",
