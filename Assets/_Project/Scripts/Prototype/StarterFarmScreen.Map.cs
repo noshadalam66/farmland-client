@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -39,13 +38,7 @@ namespace FarmLand.Empire.Prototype
             ClosePilotMap();
             if (result == 1)
             {
-                latitude.value = lat.ToString("R", CultureInfo.InvariantCulture);
-                longitude.value = lon.ToString("R", CultureInfo.InvariantCulture);
-                if (width > 0)
-                {
-                    area.value = "Custom";
-                    customWidth.value = width.ToString(CultureInfo.InvariantCulture);
-                }
+                ApplyWorldBoundary(lat, lon, width);
                 worldStatus.text = "Area selected. Preview terrain before generating.";
             }
             else if (result == 3)

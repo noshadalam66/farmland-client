@@ -30,6 +30,11 @@ namespace FarmLand.Empire.Prototype
         [SerializeField] private Collider starterPlotCollider;
         [SerializeField] private Collider expansionPlotCollider;
 
+        private VisualElement screenRoot;
+        private Rect previousSafeArea;
+        private Vector2 previousScreenSize;
+        private Vector2 previousRootSize;
+
         private const string LargeTextPreference = "farmland.large_text";
         private const string AnalyticsPreference = "farmland.optional_analytics";
         private bool reportedFarmOpened;
@@ -160,6 +165,7 @@ namespace FarmLand.Empire.Prototype
 
         private void Update()
         {
+            UpdateScreenSafeArea();
             double now = Time.realtimeSinceStartupAsDouble;
             if (session != null && now >= nextHudRender)
             {
@@ -198,9 +204,29 @@ namespace FarmLand.Empire.Prototype
             StartCoroutine(Run(null, showReturnSummary: true));
         }
 
+        private void UpdateScreenSafeArea()
+        {
+            if (screenRoot == null) return;
+            Rect safe = Screen.safeArea;
+            var screen = new Vector2(Screen.width, Screen.height);
+            var layout = new Vector2(screenRoot.layout.width, screenRoot.layout.height);
+            if (screen.x <= 0 || screen.y <= 0 || !(layout.x > 0 && layout.y > 0) ||
+                (safe == previousSafeArea && screen == previousScreenSize && layout == previousRootSize)) return;
+
+            previousSafeArea = safe;
+            previousScreenSize = screen;
+            previousRootSize = layout;
+            screenRoot.style.paddingLeft = safe.xMin * layout.x / screen.x;
+            screenRoot.style.paddingRight = (screen.x - safe.xMax) * layout.x / screen.x;
+            screenRoot.style.paddingTop = (screen.y - safe.yMax) * layout.y / screen.y;
+            screenRoot.style.paddingBottom = safe.yMin * layout.y / screen.y;
+        }
+
         private void BuildScreen()
         {
             var root = GetComponent<UIDocument>().rootVisualElement;
+            screenRoot = root;
+            previousRootSize = Vector2.zero;
             root.Clear();
             root.pickingMode = PickingMode.Position;
             root.UnregisterCallback<ClickEvent>(SelectPlotFromScene);

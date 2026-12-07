@@ -64,6 +64,7 @@ namespace FarmLand.Empire.Prototype
             worldPanel.Add(customWidth);
             worldPanel.Add(new Button(SelectSanFrancisco) { text = "Use San Francisco test area" });
             AddMapButton();
+            AddCoordinateBoundary();
             var regionPanel = new Foldout { text = "Supported terrain regions", value = false };
             regionPanel.Add(new Button(() => StartCoroutine(LoadRegionOptions())) { text = "Load regions" });
             regionStatus = new Label { style = { whiteSpace = WhiteSpace.Normal } };
@@ -247,13 +248,68 @@ namespace FarmLand.Empire.Prototype
             return false;
         }
 
+        private void AddCoordinateBoundary()
+        {
+            var boundary = new Foldout { text = "Set boundary from coordinates", value = false };
+            var firstLatitude = new TextField("First corner latitude");
+            var firstLongitude = new TextField("First corner longitude");
+            var oppositeLatitude = new TextField("Opposite corner latitude");
+            var oppositeLongitude = new TextField("Opposite corner longitude");
+            boundary.Add(firstLatitude);
+            boundary.Add(firstLongitude);
+            boundary.Add(oppositeLatitude);
+            boundary.Add(oppositeLongitude);
+            boundary.Add(new Button(() =>
+            {
+                if (busy) return;
+                if (!TryReadCoordinate(firstLatitude.value, firstLongitude.value, out double firstLat, out double firstLon) ||
+                    !TryReadCoordinate(oppositeLatitude.value, oppositeLongitude.value, out double secondLat, out double secondLon))
+                {
+                    worldStatus.text = "Enter both corners as decimal coordinates within the supported range.";
+                    return;
+                }
+
+                double centerLatitude = (firstLat + secondLat) / 2;
+                double longitudeDelta = (secondLon - firstLon + 540) % 360 - 180;
+                const double metresPerDegree = 111320;
+                double northSouth = Math.Abs(secondLat - firstLat) * metresPerDegree;
+                double eastWest = Math.Abs(longitudeDelta) * metresPerDegree * Math.Cos(centerLatitude * Math.PI / 180);
+                int width = (int)Math.Round(Math.Max(northSouth, eastWest), MidpointRounding.AwayFromZero);
+                if (width < 500 || width > 3000)
+                {
+                    worldStatus.text = "Choose corners 500–3000 metres apart along the longest side.";
+                    return;
+                }
+
+                double centerLongitude = (firstLon + longitudeDelta / 2 + 540) % 360 - 180;
+                ApplyWorldBoundary(centerLatitude, centerLongitude, width);
+                worldStatus.text = $"Square boundary set to {width:N0} metres. Preview terrain before generating.";
+            }) { text = "Use these corners" });
+            worldPanel.Add(boundary);
+        }
+
+        private void ApplyWorldBoundary(double lat, double lon, int width)
+        {
+            latitude.value = lat.ToString("R", CultureInfo.InvariantCulture);
+            longitude.value = lon.ToString("R", CultureInfo.InvariantCulture);
+            if (width <= 0) return;
+            area.value = "Custom";
+            customWidth.value = width.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static bool TryReadCoordinate(string latitudeText, string longitudeText, out double lat, out double lon)
+        {
+            bool validLatitude = double.TryParse(latitudeText, NumberStyles.Float, CultureInfo.InvariantCulture, out lat);
+            bool validLongitude = double.TryParse(longitudeText, NumberStyles.Float, CultureInfo.InvariantCulture, out lon);
+            return validLatitude && validLongitude && lat >= -80 && lat <= 80 && lon >= -180 && lon < 180;
+        }
+
         private bool TryReadWorldArea(out double lat, out double lon, out int areaKm2, out int? sideMeters)
         {
-            bool validLatitude = double.TryParse(latitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lat);
-            bool validLongitude = double.TryParse(longitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lon);
+            bool validCoordinates = TryReadCoordinate(latitude.value, longitude.value, out lat, out lon);
             areaKm2 = 0;
             sideMeters = null;
-            if (!validLatitude || !validLongitude || !(lat >= -80 && lat <= 80 && lon >= -180 && lon < 180))
+            if (!validCoordinates)
             {
                 worldStatus.text = "Enter latitude from −80 to 80 and longitude from −180 to less than 180. Use a decimal point.";
                 return false;
