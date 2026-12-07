@@ -15,7 +15,7 @@ namespace FarmLand.Empire.Prototype
         private bool previousKeyboardCapture;
 
         [DllImport("__Internal")] private static extern void FarmlandMapOpen(string key, int sideMeters);
-        [DllImport("__Internal")] private static extern int FarmlandMapRead(out double latitude, out double longitude);
+        [DllImport("__Internal")] private static extern int FarmlandMapRead(out double latitude, out double longitude, out int width);
         [DllImport("__Internal")] private static extern void FarmlandMapClose();
 #endif
 
@@ -23,7 +23,10 @@ namespace FarmLand.Empire.Prototype
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (!string.IsNullOrWhiteSpace(googleMapsBrowserKey))
-                worldPanel.Add(new Button(OpenPilotMap) { text = "Choose on map" });
+            {
+                worldPanel.Add(new Button(() => OpenPilotMap(false)) { text = "Choose on map" });
+                worldPanel.Add(new Button(() => OpenPilotMap(true)) { text = "Draw boundary on map" });
+            }
 #endif
         }
 
@@ -31,14 +34,19 @@ namespace FarmLand.Empire.Prototype
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (!mapOpen) return;
-            int result = FarmlandMapRead(out double lat, out double lon);
+            int result = FarmlandMapRead(out double lat, out double lon, out int width);
             if (result == 0) return;
             ClosePilotMap();
             if (result == 1)
             {
                 latitude.value = lat.ToString("R", CultureInfo.InvariantCulture);
                 longitude.value = lon.ToString("R", CultureInfo.InvariantCulture);
-                worldStatus.text = "Location selected. Request terrain when ready.";
+                if (width > 0)
+                {
+                    area.value = "Custom";
+                    customWidth.value = width.ToString(CultureInfo.InvariantCulture);
+                }
+                worldStatus.text = "Area selected. Preview terrain before generating.";
             }
             else if (result == 3)
             {
@@ -58,9 +66,11 @@ namespace FarmLand.Empire.Prototype
         }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        private void OpenPilotMap()
+        private void OpenPilotMap(bool drawBoundary)
         {
-            if (busy || mapOpen || !TryReadWorldWidth(out int width)) return;
+            if (busy || mapOpen) return;
+            int width = 0;
+            if (!drawBoundary && !TryReadWorldWidth(out width)) return;
             previousKeyboardCapture = WebGLInput.captureAllKeyboardInput;
             WebGLInput.captureAllKeyboardInput = false;
             mapOpen = true;
