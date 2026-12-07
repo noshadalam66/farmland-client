@@ -60,6 +60,8 @@ namespace FarmLand.Empire.Editor
                 {
                     controller.FindProperty("apiOrigin").stringValue = origin.GetLeftPart(UriPartial.Authority);
                     controller.FindProperty("firebaseWebApiKey").stringValue = firebaseKey;
+                    controller.FindProperty("firebaseAuthDomain").stringValue =
+                        Environment.GetEnvironmentVariable("FARMLAND_FIREBASE_AUTH_DOMAIN")?.Trim() ?? "";
                     controller.FindProperty("googleMapsBrowserKey").stringValue = mapsKey;
                     controller.ApplyModifiedPropertiesWithoutUndo();
                     if (release) PhaseThreeAcceptance.VerifyFarmScene(controller);

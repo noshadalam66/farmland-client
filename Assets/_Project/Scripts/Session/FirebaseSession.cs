@@ -34,6 +34,19 @@ namespace FarmLand.Empire.Session
                 "application/json", body.ToString(), "idToken", "refreshToken", "expiresIn", complete);
         }
 
+        public bool AcceptProviderSession(JObject result)
+        {
+            string nextToken = (string)result["idToken"];
+            string nextRefresh = (string)result["refreshToken"];
+            int lifetime = (int?)result["expiresIn"] ?? 0;
+            if (string.IsNullOrEmpty(nextToken) || string.IsNullOrEmpty(nextRefresh) || lifetime <= 0) return false;
+
+            idToken = nextToken;
+            refreshToken = nextRefresh;
+            expiresAt = Time.realtimeSinceStartupAsDouble + lifetime;
+            return true;
+        }
+
         public IEnumerator GetToken(bool forceRefresh, Action<string> complete)
         {
             if (!SignedIn)

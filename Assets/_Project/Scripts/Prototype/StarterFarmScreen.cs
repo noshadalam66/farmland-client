@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Newtonsoft.Json.Linq;
 using FarmLand.Empire.Networking;
 using FarmLand.Empire.Session;
 using UnityEngine;
@@ -13,6 +15,13 @@ namespace FarmLand.Empire.Prototype
     {
         [SerializeField] private string apiOrigin = "https://farm-api.example.com";
         [SerializeField] private string firebaseWebApiKey;
+        [SerializeField] private string firebaseAuthDomain;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern void FarmlandPrepareProviderAuth(string key, string domain);
+        [DllImport("__Internal")] private static extern int FarmlandStartProviderAuth(string providerId);
+        [DllImport("__Internal")] private static extern string FarmlandReadProviderAuth();
+#endif
         [SerializeField] private GameObject cropMarker;
         [SerializeField] private GameObject expansionGeometry;
         [SerializeField] private GameObject expansionCropMarker;
@@ -124,6 +133,10 @@ namespace FarmLand.Empire.Prototype
                 api = new StarterFarmApi(origin);
                 worldOrigin = origin.GetLeftPart(UriPartial.Authority);
                 session = new FirebaseSession(firebaseWebApiKey.Trim());
+#if UNITY_WEBGL && !UNITY_EDITOR
+                if (!string.IsNullOrWhiteSpace(firebaseAuthDomain))
+                    FarmlandPrepareProviderAuth(firebaseWebApiKey.Trim(), firebaseAuthDomain.Trim());
+#endif
                 Render();
             }
             catch (ArgumentException)
@@ -236,6 +249,13 @@ namespace FarmLand.Empire.Prototype
             signIn.Add(password);
             signIn.Add(new Button(() => BeginAuthentication(false)) { text = "Sign in" });
             signIn.Add(new Button(() => BeginAuthentication(true)) { text = "Create account" });
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!string.IsNullOrWhiteSpace(firebaseAuthDomain))
+            {
+                signIn.Add(new Button(() => BeginProviderAuthentication("google.com")) { text = "Continue with Google" });
+                signIn.Add(new Button(() => BeginProviderAuthentication("apple.com")) { text = "Continue with Apple" });
+            }
+#endif
 
             controls = new ScrollView(ScrollViewMode.Vertical);
             controls.style.flexShrink = 1;
@@ -400,6 +420,46 @@ namespace FarmLand.Empire.Prototype
             password.value = string.Empty;
             StartCoroutine(Authenticate(email.value.Trim(), secret, createAccount));
         }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        private void BeginProviderAuthentication(string provider)
+        {
+            if (busy || session == null || session.SignedIn) return;
+            if (FarmlandStartProviderAuth(provider) == 0)
+            {
+                status.text = "Provider sign-in is unavailable. Check the connection and try again.";
+                return;
+            }
+            StartCoroutine(CompleteProviderAuthentication());
+        }
+
+        private IEnumerator CompleteProviderAuthentication()
+        {
+            busy = true;
+            status.text = "Complete sign-in in the browser window.";
+            Render();
+            string response;
+            do
+            {
+                yield return null;
+                response = FarmlandReadProviderAuth();
+            } while (string.IsNullOrEmpty(response));
+
+            JObject result = null;
+            try { result = JObject.Parse(response); }
+            catch (Newtonsoft.Json.JsonException) { }
+            busy = false;
+            if (result == null || !session.AcceptProviderSession(result))
+            {
+                status.text = (string)result?["error"] == "auth/account-exists-with-different-credential"
+                    ? "This email already uses another sign-in method. Use that method to open your existing farm."
+                    : "Provider sign-in could not be completed.";
+                Render();
+                yield break;
+            }
+            yield return Run(null, showReturnSummary: true);
+        }
+#endif
 
         private IEnumerator Authenticate(string address, string secret, bool createAccount)
         {

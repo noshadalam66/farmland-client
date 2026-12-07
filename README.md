@@ -152,6 +152,13 @@ midnight UTC, and completed deliveries credit the farm coin balance.
 ## Reproducible pilot builds
 
 Use a licensed Unity 6.3 editor with the target's build support installed.
+For WebGL provider sign-in, set `FARMLAND_FIREBASE_AUTH_DOMAIN` to the Firebase
+project's Auth domain. Enable Google and Apple in the same Firebase project
+and add the web build's hostname to Firebase Authorized Domains. Configure
+the Apple Services ID and register the Firebase Auth handler URL with Apple
+before enabling Apple sign-in. Accounts use the same Firebase UID across
+clients when signing in to the same Firebase identity.
+
 Set `FARMLAND_API_ORIGIN` and `FARMLAND_FIREBASE_WEB_API_KEY`. For the Web map
 picker, optionally set `FARMLAND_GOOGLE_MAPS_BROWSER_KEY`. Use public client
 configuration values and keep service credentials on the backend.
@@ -200,6 +207,7 @@ iOS modules. Set these GitHub repository variables:
 | `FARMLAND_UNITY_EDITOR` | Absolute path to the runner's Unity executable |
 | `FARMLAND_API_ORIGIN` | HTTPS origin of the shared test deployment |
 | `FARMLAND_FIREBASE_WEB_API_KEY` | Client API key for that deployment's Firebase project |
+| `FARMLAND_FIREBASE_AUTH_DOMAIN` | Optional Firebase Auth domain for Google and Apple sign-in on WebGL |
 | `FARMLAND_GOOGLE_MAPS_BROWSER_KEY` | Optional restricted browser key |
 
 Download the artifacts from the same workflow run before performing the
