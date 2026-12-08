@@ -72,6 +72,7 @@ jobs:
             Android)
               bundles=(Builds/Release/Android/*/FarmLandEmpire.aab)
               test "${#bundles[@]}" -eq 1
+              test -s "${bundles[0]}"
               jarsigner -verify "${bundles[0]}" | grep -q 'jar verified'
               ;;
             iOS)
