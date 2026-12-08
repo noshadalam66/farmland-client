@@ -13,12 +13,14 @@ namespace FarmLand.Empire.World
     {
         private const int Samples = 33;
         private readonly int chunksPerAxis;
+        private readonly Vector2[] boundary;
         private readonly Dictionary<string, string> checksums;
         private readonly Dictionary<(int, int), TerrainOverview> tileOverviews;
 
-        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site, Dictionary<string, string> checksums, string geographySummary, Dictionary<(int, int), TerrainOverview> tileOverviews, string landCoverSummary)
+        private TerrainPackage(int chunksPerAxis, int sideMeters, bool hasWaterMask, string elevationSource, string waterSource, TerrainOverview overview, StarterSite site, Dictionary<string, string> checksums, string geographySummary, Dictionary<(int, int), TerrainOverview> tileOverviews, string landCoverSummary, Vector2[] boundary)
         {
             this.chunksPerAxis = chunksPerAxis;
+            this.boundary = boundary;
             SideMeters = sideMeters;
             HasWaterMask = hasWaterMask;
             ElevationSource = elevationSource;
@@ -116,7 +118,7 @@ namespace FarmLand.Empire.World
             return new TerrainPackage(axis, sideMeters, hasWaterMask,
                 manifest.Value<string>("sourceId"), (water as JObject)?.Value<string>("sourceId"),
                 ReadOverview(manifest["overview"] as JObject),
-                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null, checksums, FormatGeography(manifest["geography"] as JObject), tileOverviews, FormatLandCover(manifest["landCover"] as JObject));
+                hasWaterMask ? ReadStarterSite(manifest["starterSite"] as JObject, sideMeters) : null, checksums, FormatGeography(manifest["geography"] as JObject), tileOverviews, FormatLandCover(manifest["landCover"] as JObject), ReadBoundary(manifest["boundary"], sideMeters));
         }
 
         public TerrainOverview GetTileOverview(int x, int y) =>
@@ -295,8 +297,10 @@ namespace FarmLand.Empire.World
                     int northeast = northwest + 1;
                     int southwest = northwest + Samples;
                     int southeast = southwest + 1;
-                    AddTriangle(northwest, northeast, southwest, water, landTriangles, waterTriangles);
-                    AddTriangle(northeast, southeast, southwest, water, landTriangles, waterTriangles);
+                    if (TriangleInBoundary(vertices[northwest], vertices[northeast], vertices[southwest]))
+                        AddTriangle(northwest, northeast, southwest, water, landTriangles, waterTriangles);
+                    if (TriangleInBoundary(vertices[northeast], vertices[southeast], vertices[southwest]))
+                        AddTriangle(northeast, southeast, southwest, water, landTriangles, waterTriangles);
                 }
             }
 
@@ -312,6 +316,40 @@ namespace FarmLand.Empire.World
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        private static Vector2[] ReadBoundary(JToken value, int sideMeters)
+        {
+            if (value == null || value.Type == JTokenType.Null) return null;
+            if (value is not JArray points || points.Count < 3 || points.Count > 24)
+                throw new InvalidDataException("The world polygon has an invalid vertex count.");
+            var result = new Vector2[points.Count];
+            for (int i = 0; i < result.Length; i++)
+            {
+                if (points[i] is not JObject point || point["east"]?.Type != JTokenType.Integer ||
+                    point["north"]?.Type != JTokenType.Integer)
+                    throw new InvalidDataException("The world polygon has an invalid vertex.");
+                float east = point.Value<float>("east"), north = point.Value<float>("north");
+                if (Mathf.Abs(east) > sideMeters / 2f || Mathf.Abs(north) > sideMeters / 2f)
+                    throw new InvalidDataException("The world polygon extends outside the terrain grid.");
+                result[i] = new Vector2(east, north);
+            }
+            return result;
+        }
+
+        private bool TriangleInBoundary(Vector3 a, Vector3 b, Vector3 c)
+        {
+            if (boundary == null) return true;
+            Vector3 center = (a + b + c) / 3f;
+            bool inside = false;
+            for (int i = 0, previous = boundary.Length - 1; i < boundary.Length; previous = i++)
+            {
+                Vector2 first = boundary[i], second = boundary[previous];
+                if ((first.y > center.z) != (second.y > center.z) &&
+                    center.x < (second.x - first.x) * (center.z - first.y) / (second.y - first.y) + first.x)
+                    inside = !inside;
+            }
+            return inside;
         }
 
         private static void AddTriangle(int a, int b, int c, byte[] water,
