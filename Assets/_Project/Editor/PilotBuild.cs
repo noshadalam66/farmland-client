@@ -14,7 +14,9 @@ namespace FarmLand.Empire.Editor
 
         public static void BuildRelease() => BuildPlayer(true);
 
-        private static void BuildPlayer(bool release)
+        public static void BuildStaging() => BuildPlayer(true, staging: true);
+
+        private static void BuildPlayer(bool release, bool staging = false)
         {
             if (!Application.isBatchMode)
                 throw new InvalidOperationException("Run the build from Unity batch mode.");
@@ -41,6 +43,17 @@ namespace FarmLand.Empire.Editor
                 ? Environment.GetEnvironmentVariable("FARMLAND_GOOGLE_MAPS_BROWSER_KEY")?.Trim() ?? ""
                 : "";
 
+            string authDomain = staging ? Required("FARMLAND_FIREBASE_AUTH_DOMAIN")
+                : Environment.GetEnvironmentVariable("FARMLAND_FIREBASE_AUTH_DOMAIN")?.Trim() ?? "";
+            var group = BuildPipeline.GetBuildTargetGroup(target);
+            var namedTarget = UnityEditor.Build.NamedBuildTarget.FromBuildTargetGroup(group);
+            string previousIdentifier = PlayerSettings.GetApplicationIdentifier(namedTarget);
+            bool previousCustomKeystore = PlayerSettings.Android.useCustomKeystore;
+            string previousKeystore = PlayerSettings.Android.keystoreName;
+            string previousKeystorePass = PlayerSettings.Android.keystorePass;
+            string previousAlias = PlayerSettings.Android.keyaliasName;
+            string previousAliasPass = PlayerSettings.Android.keyaliasPass;
+
             string runId = Guid.NewGuid().ToString("N");
             string buildType = release ? "Release" : "Pilot";
             string generatedName = "_FarmLandBuild_" + runId;
@@ -53,6 +66,20 @@ namespace FarmLand.Empire.Editor
             bool previousBundleSetting = EditorUserBuildSettings.buildAppBundle;
             try
             {
+                if (staging && target != BuildTarget.WebGL)
+                    PlayerSettings.SetApplicationIdentifier(namedTarget, Required("FARMLAND_APP_ID"));
+                if (staging && target == BuildTarget.Android)
+                {
+                    string keystore = Required("FARMLAND_ANDROID_KEYSTORE");
+                    if (!Path.IsPathRooted(keystore) || !File.Exists(keystore))
+                        throw new InvalidOperationException("Configure an absolute Android signing keystore on the runner.");
+                    PlayerSettings.Android.useCustomKeystore = true;
+                    PlayerSettings.Android.keystoreName = keystore;
+                    PlayerSettings.Android.keystorePass = RequiredSecret("FARMLAND_ANDROID_KEYSTORE_PASSWORD");
+                    PlayerSettings.Android.keyaliasName = Required("FARMLAND_ANDROID_KEY_ALIAS");
+                    PlayerSettings.Android.keyaliasPass = RequiredSecret("FARMLAND_ANDROID_KEY_PASSWORD");
+                }
+
                 string folderGuid = AssetDatabase.CreateFolder("Assets", generatedName);
                 if (string.IsNullOrEmpty(folderGuid))
                     throw new IOException("Could not create a temporary scene folder.");
@@ -61,8 +88,7 @@ namespace FarmLand.Empire.Editor
                 {
                     controller.FindProperty("apiOrigin").stringValue = origin.GetLeftPart(UriPartial.Authority);
                     controller.FindProperty("firebaseWebApiKey").stringValue = firebaseKey;
-                    controller.FindProperty("firebaseAuthDomain").stringValue =
-                        Environment.GetEnvironmentVariable("FARMLAND_FIREBASE_AUTH_DOMAIN")?.Trim() ?? "";
+                    controller.FindProperty("firebaseAuthDomain").stringValue = authDomain;
                     controller.FindProperty("googleMapsBrowserKey").stringValue = mapsKey;
                     controller.ApplyModifiedPropertiesWithoutUndo();
                     if (release) PhaseThreeAcceptance.VerifyFarmScene(controller);
@@ -84,7 +110,20 @@ namespace FarmLand.Empire.Editor
             }
             finally
             {
-                if (target == BuildTarget.Android) EditorUserBuildSettings.buildAppBundle = previousBundleSetting;
+                if (staging && target != BuildTarget.WebGL)
+                    PlayerSettings.SetApplicationIdentifier(namedTarget, previousIdentifier);
+                if (target == BuildTarget.Android)
+                {
+                    EditorUserBuildSettings.buildAppBundle = previousBundleSetting;
+                    if (staging)
+                    {
+                        PlayerSettings.Android.useCustomKeystore = previousCustomKeystore;
+                        PlayerSettings.Android.keystoreName = previousKeystore;
+                        PlayerSettings.Android.keystorePass = previousKeystorePass;
+                        PlayerSettings.Android.keyaliasName = previousAlias;
+                        PlayerSettings.Android.keyaliasPass = previousAliasPass;
+                    }
+                }
                 if (target == BuildTarget.WebGL) PlayerSettings.WebGL.template = previousWebTemplate;
                 if (AssetDatabase.IsValidFolder(generatedPath))
                 {
@@ -92,6 +131,13 @@ namespace FarmLand.Empire.Editor
                     AssetDatabase.DeleteAsset(generatedPath);
                 }
             }
+        }
+
+        private static string RequiredSecret(string name)
+        {
+            string value = Environment.GetEnvironmentVariable(name);
+            return !string.IsNullOrEmpty(value) ? value
+                : throw new InvalidOperationException($"Set {name} before building staging.");
         }
 
         private static string Required(string name)

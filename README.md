@@ -151,6 +151,26 @@ midnight UTC, and completed deliveries credit the farm coin balance.
 
 ## Reproducible pilot builds
 
+### Phase 18 staging builds
+
+The `Phase 18 staging builds` workflow runs on `main` using a macOS runner
+labelled `farmland-unity`. Install the project’s Unity version with Android,
+iOS and WebGL support, an Android JDK, and Xcode. Configure the GitHub
+`staging` environment with the build variables:
+
+| Platform | Configuration |
+| --- | --- |
+| All | `FARMLAND_UNITY_EDITOR`, `FARMLAND_API_ORIGIN`, `FARMLAND_FIREBASE_WEB_API_KEY`, `FARMLAND_FIREBASE_AUTH_DOMAIN` |
+| Web | `FARMLAND_GOOGLE_MAPS_BROWSER_KEY` for the optional map picker |
+| Android | `FARMLAND_ANDROID_APP_ID`, `FARMLAND_ANDROID_KEYSTORE` (absolute runner path), `FARMLAND_ANDROID_KEY_ALIAS`; store `FARMLAND_ANDROID_KEYSTORE_PASSWORD` and `FARMLAND_ANDROID_KEY_PASSWORD` as staging environment secrets |
+| iOS | `FARMLAND_IOS_APP_ID`, `FARMLAND_IOS_TEAM_ID`, `FARMLAND_IOS_EXPORT_OPTIONS` (absolute plist path on the runner); install the matching signing certificate and provisioning profile |
+
+The workflow uploads an Android AAB, an iOS IPA, and a WebGL player as
+separate artifacts. Use the Play internal track and the provisioning method
+specified by the iOS export options to install the mobile builds. Deploy
+the WebGL artifact to the staging HTTPS origin. Use the three builds to run
+the same-account checks in the API repository’s Phase 18 staging runbook.
+
 Use a licensed Unity 6.3 editor with the target's build support installed.
 For WebGL provider sign-in, set `FARMLAND_FIREBASE_AUTH_DOMAIN` to the Firebase
 project's Auth domain. Enable Google and Apple in the same Firebase project

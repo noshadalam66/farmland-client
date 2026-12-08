@@ -1,0 +1,95 @@
+name: Phase 18 staging builds
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: farmland-staging-builds
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, farmland-unity]
+    environment: staging
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [WebGL, Android, iOS]
+    env:
+      UNITY_EDITOR: ${{ vars.FARMLAND_UNITY_EDITOR }}
+      FARMLAND_API_ORIGIN: ${{ vars.FARMLAND_API_ORIGIN }}
+      FARMLAND_FIREBASE_AUTH_DOMAIN: ${{ vars.FARMLAND_FIREBASE_AUTH_DOMAIN }}
+      FARMLAND_FIREBASE_WEB_API_KEY: ${{ vars.FARMLAND_FIREBASE_WEB_API_KEY }}
+      FARMLAND_GOOGLE_MAPS_BROWSER_KEY: ${{ vars.FARMLAND_GOOGLE_MAPS_BROWSER_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build staging player
+        shell: bash
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+          FARMLAND_APP_ID: ${{ matrix.target == 'Android' && vars.FARMLAND_ANDROID_APP_ID || vars.FARMLAND_IOS_APP_ID }}
+          FARMLAND_ANDROID_KEYSTORE: ${{ matrix.target == 'Android' && vars.FARMLAND_ANDROID_KEYSTORE || '' }}
+          FARMLAND_ANDROID_KEY_ALIAS: ${{ matrix.target == 'Android' && vars.FARMLAND_ANDROID_KEY_ALIAS || '' }}
+          FARMLAND_ANDROID_KEYSTORE_PASSWORD: ${{ matrix.target == 'Android' && secrets.FARMLAND_ANDROID_KEYSTORE_PASSWORD || '' }}
+          FARMLAND_ANDROID_KEY_PASSWORD: ${{ matrix.target == 'Android' && secrets.FARMLAND_ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          test -x "${UNITY_EDITOR:?Set FARMLAND_UNITY_EDITOR on the staging environment}"
+          "$UNITY_EDITOR" -batchmode -quit -projectPath "$GITHUB_WORKSPACE" \
+            -buildTarget "$BUILD_TARGET" \
+            -executeMethod FarmLand.Empire.Editor.PilotBuild.BuildStaging -logFile -
+      - name: Archive and export iOS
+        if: matrix.target == 'iOS'
+        shell: bash
+        env:
+          EXPORT_OPTIONS: ${{ vars.FARMLAND_IOS_EXPORT_OPTIONS }}
+          TEAM_ID: ${{ vars.FARMLAND_IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          test -f "${EXPORT_OPTIONS:?Set FARMLAND_IOS_EXPORT_OPTIONS to the export options plist on the runner}"
+          : "${TEAM_ID:?Set FARMLAND_IOS_TEAM_ID for staging}"
+          projects=(Builds/Release/iOS/*/ios-xcode/Unity-iPhone.xcodeproj)
+          test "${#projects[@]}" -eq 1
+          test -d "${projects[0]}"
+          xcodebuild archive -project "${projects[0]}" -scheme Unity-iPhone \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/FarmLandEmpire-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/FarmLandEmpire-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.xcarchive" \
+            -exportPath Builds/StageExport -exportOptionsPlist "$EXPORT_OPTIONS"
+      - name: Verify artifact
+        shell: bash
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          case "$BUILD_TARGET" in
+            Android)
+              bundles=(Builds/Release/Android/*/FarmLandEmpire.aab)
+              test "${#bundles[@]}" -eq 1
+              jarsigner -verify "${bundles[0]}" | grep -q 'jar verified'
+              ;;
+            iOS)
+              packages=(Builds/StageExport/*.ipa)
+              test "${#packages[@]}" -eq 1
+              test -s "${packages[0]}"
+              ;;
+            WebGL)
+              pages=(Builds/Release/WebGL/*/web/index.html)
+              test "${#pages[@]}" -eq 1
+              test -s "${pages[0]}"
+              ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farmland-staging-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            Builds/Release/Android/*/FarmLandEmpire.aab
+            Builds/Release/WebGL/*/web/
+            Builds/StageExport/*.ipa
+          if-no-files-found: error
