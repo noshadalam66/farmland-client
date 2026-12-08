@@ -34,6 +34,13 @@ namespace FarmLand.Empire.Session
                 "application/json", body.ToString(), "idToken", "refreshToken", "expiresIn", complete);
         }
 
+        public IEnumerator AuthenticateWithCustomToken(string token, Action<string> complete)
+        {
+            var body = new JObject { ["token"] = token, ["returnSecureToken"] = true };
+            return Exchange("https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken",
+                "application/json", body.ToString(), "idToken", "refreshToken", "expiresIn", complete);
+        }
+
         public bool AcceptProviderSession(JObject result)
         {
             string nextToken = (string)result["idToken"];

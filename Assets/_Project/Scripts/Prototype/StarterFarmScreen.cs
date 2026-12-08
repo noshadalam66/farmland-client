@@ -2,6 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEngine.Networking;
 using Newtonsoft.Json.Linq;
 using FarmLand.Empire.Networking;
 using FarmLand.Empire.Session;
@@ -30,6 +33,10 @@ namespace FarmLand.Empire.Prototype
         [SerializeField] private Collider starterPlotCollider;
         [SerializeField] private Collider expansionPlotCollider;
 
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private Button cancelNativeSignIn;
+        private bool nativeSignInCancelled;
+#endif
         private VisualElement screenRoot;
         private Rect previousSafeArea;
         private Vector2 previousScreenSize;
@@ -281,6 +288,15 @@ namespace FarmLand.Empire.Prototype
                 signIn.Add(new Button(() => BeginProviderAuthentication("google.com")) { text = "Continue with Google" });
                 signIn.Add(new Button(() => BeginProviderAuthentication("apple.com")) { text = "Continue with Apple" });
             }
+#elif (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            if (!string.IsNullOrWhiteSpace(firebaseAuthDomain))
+            {
+                signIn.Add(new Button(() => StartCoroutine(NativeProviderAuthentication("google.com"))) { text = "Continue with Google" });
+                signIn.Add(new Button(() => StartCoroutine(NativeProviderAuthentication("apple.com"))) { text = "Continue with Apple" });
+                cancelNativeSignIn = new Button(() => nativeSignInCancelled = true) { text = "Cancel browser sign-in" };
+                cancelNativeSignIn.style.display = DisplayStyle.None;
+                panel.Add(cancelNativeSignIn);
+            }
 #endif
 
             controls = new ScrollView(ScrollViewMode.Vertical);
@@ -484,6 +500,97 @@ namespace FarmLand.Empire.Prototype
                 yield break;
             }
             yield return Run(null, showReturnSummary: true);
+        }
+#endif
+
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private IEnumerator NativeProviderAuthentication(string provider)
+        {
+            if (busy || session == null || session.SignedIn || !worldOrigin.StartsWith("https://", StringComparison.Ordinal)) yield break;
+            busy = true;
+            nativeSignInCancelled = false;
+            cancelNativeSignIn.style.display = DisplayStyle.Flex;
+            status.text = "Starting browser sign-in…";
+            Render();
+            try
+            {
+                var secret = new byte[32];
+                using (var random = RandomNumberGenerator.Create()) random.GetBytes(secret);
+                string verifier = BitConverter.ToString(secret).Replace("-", "").ToLowerInvariant();
+                string challenge;
+                using (var sha = SHA256.Create())
+                    challenge = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(verifier))).Replace("-", "").ToLowerInvariant();
+
+                JObject started = null;
+                yield return NativeAuthRequest("start", new JObject { ["challenge"] = challenge, ["provider"] = provider },
+                    (code, data) => { if (code == 200) started = data; });
+                string id = (string)started?["session"];
+                string pairingCode = (string)started?["pairingCode"];
+                if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(pairingCode))
+                {
+                    status.text = "Browser sign-in is unavailable.";
+                    yield break;
+                }
+
+                status.text = $"Enter this code in your browser: {pairingCode.ToUpperInvariant()}. Return here after signing in.";
+                yield return new WaitForSecondsRealtime(2);
+                if (nativeSignInCancelled) yield break;
+                Application.OpenURL(worldOrigin + "/v1/native-auth/browser#session=" + Uri.EscapeDataString(id) +
+                    "&provider=" + Uri.EscapeDataString(provider));
+                double expires = Time.realtimeSinceStartupAsDouble + 295;
+                while (!nativeSignInCancelled && Time.realtimeSinceStartupAsDouble < expires)
+                {
+                    yield return new WaitForSecondsRealtime(2);
+                    long code = 0;
+                    string token = null;
+                    yield return NativeAuthRequest("redeem", new JObject { ["session"] = id, ["verifier"] = verifier },
+                        (response, data) => { code = response; token = (string)data?["token"]; });
+                    if (nativeSignInCancelled) yield break;
+                    if (!string.IsNullOrEmpty(token))
+                    {
+                        string firebaseToken = null;
+                        yield return session.AuthenticateWithCustomToken(token, value => firebaseToken = value);
+                        if (firebaseToken != null) break;
+                        status.text = "Could not finish sign-in. Start again.";
+                        yield break;
+                    }
+                    if (code == 202 || code == 0 || code >= 500) continue;
+                    break;
+                }
+                if (!session.SignedIn)
+                {
+                    status.text = "Browser sign-in expired. Start again.";
+                    yield break;
+                }
+            }
+            finally
+            {
+                if (nativeSignInCancelled) status.text = "Browser sign-in cancelled.";
+                cancelNativeSignIn.style.display = DisplayStyle.None;
+                busy = false;
+                Render();
+            }
+            yield return Run(null, showReturnSummary: true);
+        }
+
+        private IEnumerator NativeAuthRequest(string action, JObject body, Action<long, JObject> complete)
+        {
+            using var request = new UnityWebRequest(worldOrigin + "/v1/native-auth/" + action, UnityWebRequest.kHttpVerbPOST)
+            {
+                uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body.ToString())),
+                downloadHandler = new DownloadHandlerBuffer(),
+                redirectLimit = 0,
+                timeout = 10,
+            };
+            request.SetRequestHeader("Content-Type", "application/json");
+            yield return request.SendWebRequest();
+            JObject response = null;
+            if (request.responseCode == 200)
+            {
+                try { response = JObject.Parse(request.downloadHandler.text); }
+                catch (Newtonsoft.Json.JsonException) { }
+            }
+            complete(request.responseCode, response);
         }
 #endif
 
