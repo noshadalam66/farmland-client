@@ -6,6 +6,7 @@ namespace FarmLand.Empire.Networking
 {
     public sealed class FarmTown
     {
+        [JsonProperty("availableStaff")] public int AvailableStaff { get; private set; }
         [JsonProperty("sites")] public TownSite[] Sites { get; private set; }
         [JsonProperty("budget")] public CityBudget Budget { get; private set; }
         [JsonProperty("waitingForCityBudget")] public bool WaitingForCityBudget { get; private set; }
@@ -103,6 +104,11 @@ namespace FarmLand.Empire.Networking
 
     public sealed class TownBuilding
     {
+        [JsonProperty("buildingId")] public string BuildingId { get; private set; }
+        [JsonProperty("tier")] public int Tier { get; private set; } = 1;
+        [JsonProperty("assignedStaff")] public int AssignedStaff { get; private set; }
+        [JsonProperty("staffLimit")] public int StaffLimit { get; private set; }
+        [JsonProperty("upgradePrice")] public int? UpgradePrice { get; private set; }
         [JsonProperty("kind", Required = Required.Always)]
         public string Kind { get; private set; }
     }

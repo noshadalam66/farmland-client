@@ -24,6 +24,7 @@ namespace FarmLand.Empire.Prototype
         private TextField longitude;
         private DropdownField area;
         private TextField customWidth;
+        private TextField polygonVertices;
         private Label worldStatus;
         private Button requestTerrain;
         private Label savedWorldLocation;
@@ -38,6 +39,8 @@ namespace FarmLand.Empire.Prototype
         private string failedWorldRequestId;
         private string cancellableWorldRequestId;
         private Button cancelTerrain;
+        private Foldout deleteWorldPanel;
+        private string deletableWorldId;
         private const double WorldPollSeconds = 5;
         private const double WorldRetrySeconds = 15;
         private double? nextWorldCheck;
@@ -62,6 +65,14 @@ namespace FarmLand.Empire.Prototype
             worldPanel.Add(customWidth);
             worldPanel.Add(new Button(SelectSanFrancisco) { text = "Use San Francisco test area" });
             AddMapButton();
+            AddCoordinateBoundary();
+            var polygonPanel = new Foldout { text = "Custom polygon boundary", value = false };
+            polygonPanel.Add(new Label("Select Custom width and enter 3–24 vertices, one east,north pair per line. Use metre offsets from the selected center.")
+                { style = { whiteSpace = WhiteSpace.Normal } });
+            polygonVertices = new TextField("World polygon vertices") { multiline = true, maxLength = 400 };
+            polygonVertices.RegisterValueChangedCallback(_ => ClearTerrainPreview());
+            polygonPanel.Add(polygonVertices);
+            worldPanel.Add(polygonPanel);
             var regionPanel = new Foldout { text = "Supported terrain regions", value = false };
             regionPanel.Add(new Button(() => StartCoroutine(LoadRegionOptions())) { text = "Load regions" });
             regionStatus = new Label { style = { whiteSpace = WhiteSpace.Normal } };
@@ -80,7 +91,9 @@ namespace FarmLand.Empire.Prototype
             area.RegisterValueChangedCallback(change =>
             {
                 ClearTerrainPreview();
-                customWidth.style.display = change.newValue == "Custom" ? DisplayStyle.Flex : DisplayStyle.None;
+                bool custom = change.newValue == "Custom";
+                customWidth.style.display = custom ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!custom) polygonVertices.value = string.Empty;
             });
             worldPanel.Add(new Label("This fictional world grants no property rights.")
             {
@@ -93,6 +106,12 @@ namespace FarmLand.Empire.Prototype
             cancelTerrain = new Button(CancelTerrain) { text = "Cancel terrain request" };
             cancelTerrain.style.display = DisplayStyle.None;
             worldPanel.Add(cancelTerrain);
+            deleteWorldPanel = new Foldout { text = "Delete generated world", value = false };
+            deleteWorldPanel.Add(new Label("This permanently removes this terrain and its parcel ownership. Your farm progress stays on your account.")
+                { style = { whiteSpace = WhiteSpace.Normal } });
+            deleteWorldPanel.Add(new Button(() => StartCoroutine(DeleteWorld())) { text = "Permanently delete world" });
+            worldPanel.Add(deleteWorldPanel);
+            SetDeletableWorld(null);
             worldPanel.Add(new Button(() => StartCoroutine(RunWorld(null))) { text = "Check world" });
             worldStatus = new Label();
             worldStatus.style.whiteSpace = WhiteSpace.Normal;
@@ -206,7 +225,8 @@ namespace FarmLand.Empire.Prototype
                 worldStatus.text = "Acknowledge the fictional world notice before requesting terrain.";
                 return;
             }
-            string key = FormattableString.Invariant($"{lat:R}/{lon:R}/{areaKm2}/{sideMeters}/{failedWorldRequestId}");
+            if (!TryReadPolygon(sideMeters, out JArray boundary)) return;
+            string key = FormattableString.Invariant($"{lat:R}/{lon:R}/{areaKm2}/{sideMeters}/{failedWorldRequestId}/{boundary?.ToString(Formatting.None)}");
             if (selectionKey != key)
             {
                 selectionKey = key;
@@ -220,6 +240,7 @@ namespace FarmLand.Empire.Prototype
                 ["areaKm2"] = areaKm2,
             };
             if (sideMeters.HasValue) payload["sideMeters"] = sideMeters.Value;
+            if (boundary != null) payload["boundary"] = boundary;
             if (failedWorldRequestId != null)
                 payload["replaceFailedRequestId"] = failedWorldRequestId;
             StartCoroutine(RunWorld(payload.ToString(Formatting.None)));
@@ -239,13 +260,69 @@ namespace FarmLand.Empire.Prototype
             return false;
         }
 
+        private void AddCoordinateBoundary()
+        {
+            var boundary = new Foldout { text = "Set boundary from coordinates", value = false };
+            var firstLatitude = new TextField("First corner latitude");
+            var firstLongitude = new TextField("First corner longitude");
+            var oppositeLatitude = new TextField("Opposite corner latitude");
+            var oppositeLongitude = new TextField("Opposite corner longitude");
+            boundary.Add(firstLatitude);
+            boundary.Add(firstLongitude);
+            boundary.Add(oppositeLatitude);
+            boundary.Add(oppositeLongitude);
+            boundary.Add(new Button(() =>
+            {
+                if (busy) return;
+                if (!TryReadCoordinate(firstLatitude.value, firstLongitude.value, out double firstLat, out double firstLon) ||
+                    !TryReadCoordinate(oppositeLatitude.value, oppositeLongitude.value, out double secondLat, out double secondLon))
+                {
+                    worldStatus.text = "Enter both corners as decimal coordinates within the supported range.";
+                    return;
+                }
+
+                double centerLatitude = (firstLat + secondLat) / 2;
+                double longitudeDelta = (secondLon - firstLon + 540) % 360 - 180;
+                const double metresPerDegree = 111320;
+                double northSouth = Math.Abs(secondLat - firstLat) * metresPerDegree;
+                double eastWest = Math.Abs(longitudeDelta) * metresPerDegree * Math.Cos(centerLatitude * Math.PI / 180);
+                int width = (int)Math.Round(Math.Max(northSouth, eastWest), MidpointRounding.AwayFromZero);
+                if (width < 500 || width > 3000)
+                {
+                    worldStatus.text = "Choose corners 500–3000 metres apart along the longest side.";
+                    return;
+                }
+
+                double centerLongitude = (firstLon + longitudeDelta / 2 + 540) % 360 - 180;
+                ApplyWorldBoundary(centerLatitude, centerLongitude, width);
+                worldStatus.text = $"Square boundary set to {width:N0} metres. Preview terrain before generating.";
+            }) { text = "Use these corners" });
+            worldPanel.Add(boundary);
+        }
+
+        private void ApplyWorldBoundary(double lat, double lon, int width)
+        {
+            polygonVertices.value = string.Empty;
+            latitude.value = lat.ToString("R", CultureInfo.InvariantCulture);
+            longitude.value = lon.ToString("R", CultureInfo.InvariantCulture);
+            if (width <= 0) return;
+            area.value = "Custom";
+            customWidth.value = width.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static bool TryReadCoordinate(string latitudeText, string longitudeText, out double lat, out double lon)
+        {
+            bool validLatitude = double.TryParse(latitudeText, NumberStyles.Float, CultureInfo.InvariantCulture, out lat);
+            bool validLongitude = double.TryParse(longitudeText, NumberStyles.Float, CultureInfo.InvariantCulture, out lon);
+            return validLatitude && validLongitude && lat >= -80 && lat <= 80 && lon >= -180 && lon < 180;
+        }
+
         private bool TryReadWorldArea(out double lat, out double lon, out int areaKm2, out int? sideMeters)
         {
-            bool validLatitude = double.TryParse(latitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lat);
-            bool validLongitude = double.TryParse(longitude.value, NumberStyles.Float, CultureInfo.InvariantCulture, out lon);
+            bool validCoordinates = TryReadCoordinate(latitude.value, longitude.value, out lat, out lon);
             areaKm2 = 0;
             sideMeters = null;
-            if (!validLatitude || !validLongitude || !(lat >= -80 && lat <= 80 && lon >= -180 && lon < 180))
+            if (!validCoordinates)
             {
                 worldStatus.text = "Enter latitude from −80 to 80 and longitude from −180 to less than 180. Use a decimal point.";
                 return false;
@@ -261,13 +338,44 @@ namespace FarmLand.Empire.Prototype
             sideMeters.HasValue ? $"{sideMeters.Value * sideMeters.Value / 1_000_000.0:0.######} km²"
                 : $"{tileCount} km²";
 
+        private bool TryReadPolygon(int? width, out JArray boundary)
+        {
+            boundary = null;
+            if (string.IsNullOrWhiteSpace(polygonVertices.value)) return true;
+            string[] lines = polygonVertices.value.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            if (!width.HasValue || lines.Length < 3 || lines.Length > 24)
+            {
+                worldStatus.text = "Polygon boundaries require a custom width and 3–24 vertices.";
+                return false;
+            }
+
+            var vertices = new JArray();
+            foreach (string line in lines)
+            {
+                string[] pair = line.Split(',');
+                if (pair.Length != 2 ||
+                    !int.TryParse(pair[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int east) ||
+                    !int.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int north) ||
+                    Math.Abs((long)east) * 2 > width.Value || Math.Abs((long)north) * 2 > width.Value)
+                {
+                    worldStatus.text = "Enter east,north coordinates in whole metres inside the selected custom width.";
+                    return false;
+                }
+                vertices.Add(new JObject { ["east"] = east, ["north"] = north });
+            }
+            boundary = vertices;
+            return true;
+        }
+
         private IEnumerator PreviewWorld()
         {
             if (busy || session?.SignedIn != true || !TryReadWorldArea(out double lat, out double lon, out int areaKm2, out int? sideMeters))
                 yield break;
 
+            if (!TryReadPolygon(sideMeters, out JArray boundary)) yield break;
             var payload = new JObject { ["latitude"] = lat, ["longitude"] = lon, ["areaKm2"] = areaKm2 };
             if (sideMeters.HasValue) payload["sideMeters"] = sideMeters.Value;
+            if (boundary != null) payload["boundary"] = boundary;
             busy = true;
             Render();
             ClearTerrainPreview();
@@ -282,6 +390,7 @@ namespace FarmLand.Empire.Prototype
                 if (previewVersion != reliefRequestVersion) yield break;
                 terrainPreview.text = status switch
                 {
+                    400 => "Use a simple polygon with at least 0.0625 km² and no overlapping edges.",
                     422 => "Elevation data does not cover this area. Try another location or a smaller area.",
                     429 => "Terrain preview is busy. Try again in a moment.",
                     _ => "Terrain preview is unavailable.",
@@ -330,6 +439,43 @@ namespace FarmLand.Empire.Prototype
             StartCoroutine(RunWorld(body.ToString(Formatting.None), cancellation: true));
         }
 
+        private void SetDeletableWorld(string worldId)
+        {
+            if (deletableWorldId != worldId) deleteWorldPanel?.SetValueWithoutNotify(false);
+            deletableWorldId = worldId;
+            if (deleteWorldPanel != null)
+                deleteWorldPanel.style.display = worldId == null ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private IEnumerator DeleteWorld()
+        {
+            if (busy || pending != null || session?.SignedIn != true || deletableWorldId == null) yield break;
+            var payload = new JObject { ["worldId"] = deletableWorldId };
+            busy = true;
+            Render();
+            worldStatus.text = "Deleting world…";
+            try
+            {
+                long code = 0;
+                yield return WorldRequest("/v1/world/delete", payload.ToString(Formatting.None), (status, _) => code = status);
+                if (code != 204)
+                {
+                    worldStatus.text = "Could not confirm deletion. Check your world or retry.";
+                    yield break;
+                }
+                ClearTerrainView();
+                SetDeletableWorld(null);
+                ResetWorldParcels();
+                selectionKey = null;
+                worldStatus.text = "World deleted. You can select another area.";
+            }
+            finally
+            {
+                busy = false;
+                Render();
+            }
+        }
+
         private IEnumerator RunWorld(string payload, bool automatic = false, bool cancellation = false)
         {
             if (busy || session?.SignedIn != true) yield break;
@@ -350,12 +496,20 @@ namespace FarmLand.Empire.Prototype
                 {
                     failedWorldRequestId = null;
                     SetCancellableWorld(null);
+                    SetDeletableWorld(null);
+                    ClearTerrainView();
+                    ResetWorldParcels();
                     worldParcelsPanel.style.display = DisplayStyle.None;
                     savedWorldLocation.text = string.Empty;
                     worldStatus.text = "No world selected. Enter the center of the pilot area.";
                     yield break;
                 }
 
+                if (code == 400)
+                {
+                    worldStatus.text = "The boundary is invalid. Preview the selection to check it.";
+                    yield break;
+                }
                 if (code != 200 && code != 201 && code != 409)
                 {
                     if (tracking && (payload == null || cancellation) && (code == 0 || code == 429 || code >= 500))
@@ -381,6 +535,10 @@ namespace FarmLand.Empire.Prototype
                 string worldState = (string)world?["status"];
                 SetCancellableWorld((worldState == "queued" || worldState == "generating") &&
                     Guid.TryParse((string)world["requestId"], out Guid requestId) ? requestId.ToString() : null);
+                string readyId = worldState == "ready" && Guid.TryParse((string)world["worldId"], out Guid worldId)
+                    ? worldId.ToString() : null;
+                if (deletableWorldId != readyId && terrainView != null) ClearTerrainView(clearDetails: false);
+                SetDeletableWorld(readyId);
                 failedWorldRequestId = worldState == "failed" && Guid.TryParse((string)world["requestId"], out Guid failedId)
                     ? failedId.ToString() : null;
 

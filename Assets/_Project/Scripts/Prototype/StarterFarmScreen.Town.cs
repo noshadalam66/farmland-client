@@ -19,8 +19,23 @@ namespace FarmLand.Empire.Prototype
         private Label townMoveIn;
         private DropdownField townSitePicker;
         private Label townSiteSummary;
+        private Foldout townSiteMap;
+        private Label townPlacementSelection;
+        private Button selectTownSiteInScene;
+        private bool selectingTownSite;
+        private Transform townSiteGeometry;
+        private TownSite[] renderedTownSiteGeometry;
+        private readonly List<(TownSite Site, BoxCollider Collider, Renderer Renderer)> townSceneSites =
+            new List<(TownSite, BoxCollider, Renderer)>();
+        private readonly MaterialPropertyBlock townSiteColors = new MaterialPropertyBlock();
+        private readonly Dictionary<string, Button> townSiteMapButtons = new Dictionary<string, Button>();
         private Label townBudgetDetails;
         private Button payTownBudget;
+        private Foldout townServicePanel;
+        private TownBuilding[] displayedTownBuildings;
+        private Label townStaffSummary;
+        private readonly List<(Button Button, bool Available)> townStaffControls = new List<(Button, bool)>();
+        private readonly List<(Button Button, int Price)> townServiceUpgrades = new List<(Button, int)>();
         private TownSite[] displayedTownSites;
         private const string AutomaticSite = "Starter build without site";
         private readonly Dictionary<string, TownSite> townSiteChoices = new Dictionary<string, TownSite>();
@@ -63,6 +78,25 @@ namespace FarmLand.Empire.Prototype
             townPanel.Add(payTownBudget);
             townPanel.Add(townSitePicker);
             townPanel.Add(townSiteSummary);
+            townSiteMap = new Foldout { text = "District site map", value = false };
+            townPanel.Add(townSiteMap);
+            townPlacementSelection = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            townPanel.Add(townPlacementSelection);
+            selectTownSiteInScene = new Button(() =>
+            {
+                selectingTownSite = !selectingTownSite;
+                if (selectingTownSite) SetPlotSelection(false);
+                RenderTown();
+            });
+            townPanel.Add(selectTownSiteInScene);
+            townPanel.RegisterValueChangedCallback(change =>
+            {
+                if (change.target == townPanel && !change.newValue)
+                {
+                    selectingTownSite = false;
+                    RenderTown();
+                }
+            });
             constructionButtons.Clear();
             foreach (var entry in buildingLabels)
             {
@@ -72,6 +106,10 @@ namespace FarmLand.Empire.Prototype
                 townPanel.Add(button);
             }
             townPanel.Add(townStatus);
+            townServicePanel = new Foldout { text = "Schools and healthcare", value = false };
+            displayedTownBuildings = null;
+            townServiceUpgrades.Clear();
+            townPanel.Add(townServicePanel);
             BuildTownOrdersPanel();
             controls.Add(townPanel);
         }
@@ -87,9 +125,11 @@ namespace FarmLand.Empire.Prototype
                 for (int i = 0; i < cottageGeometry.Length; i++)
                     if (cottageGeometry[i] != null) SetVisible(cottageGeometry[i], i < cottages);
             RenderServiceGeometry(town);
+            RenderTownSiteGeometry(town);
             if (town == null) return;
             RenderTownSites(town);
             RenderTownBudget(town);
+            RenderTownServiceUpgrades(town);
             townSummary.text = $"Residents: {town.Residents}/{town.HousingCapacity} · Homes: {cottages + CountBuildings(town, "rowhouse") + CountBuildings(town, "apartment")}";
             if (town.Cohorts != null)
                 townSummary.text += $"\nCottage residents: {town.Cohorts.Cottage} · Rowhouse residents: {town.Cohorts.Rowhouse} · Apartment residents: {town.Cohorts.Apartment}";
@@ -134,6 +174,64 @@ namespace FarmLand.Empire.Prototype
             RenderTownOrders();
         }
 
+        private void RenderTownServiceUpgrades(FarmTown town)
+        {
+            if (!ReferenceEquals(displayedTownBuildings, town.Buildings))
+            {
+                displayedTownBuildings = town.Buildings;
+                townServicePanel.Clear();
+                townServiceUpgrades.Clear();
+                townStaffControls.Clear();
+                townStaffSummary = new Label();
+                townServicePanel.Add(townStaffSummary);
+                foreach (TownBuilding building in town.Buildings)
+                {
+                    if (building.Kind != "school" && building.Kind != "college" &&
+                        building.Kind != "clinic" && building.Kind != "hospital" && building.Kind != "pharmacy") continue;
+                    string name = char.ToUpperInvariant(building.Kind[0]) + building.Kind.Substring(1);
+                    townServicePanel.Add(new Label($"{name} · Level {building.Tier}"));
+                    if (building.StaffLimit > 0 && !string.IsNullOrEmpty(building.BuildingId))
+                    {
+                        townServicePanel.Add(new Label($"Staff {building.AssignedStaff}/{building.StaffLimit} · +{building.AssignedStaff * 2} service capacity"));
+                        AddTownStaffControl(building, true, building.AssignedStaff < building.StaffLimit && town.AvailableStaff > 0);
+                        AddTownStaffControl(building, false, building.AssignedStaff > 0);
+                    }
+                    if (!building.UpgradePrice.HasValue || string.IsNullOrEmpty(building.BuildingId)) continue;
+                    int price = building.UpgradePrice.Value;
+                    var button = new Button(() =>
+                    {
+                        if (!CanUpgradeTownService(price)) return;
+                        pending = FarmCommand.UpgradeTownService(farm.Revision, building.BuildingId);
+                        StartCoroutine(Run(pending));
+                    }) { text = $"Upgrade {building.Kind} · {price} coins" };
+                    townServicePanel.Add(button);
+                    townServiceUpgrades.Add((button, price));
+                }
+                townServicePanel.style.display = townServicePanel.childCount > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+
+            townStaffSummary.text = $"Residents available for service staffing: {town.AvailableStaff}";
+            foreach (var control in townStaffControls)
+                control.Button.SetEnabled(control.Available && CanUpgradeTownService(0));
+            foreach (var offer in townServiceUpgrades)
+                offer.Button.SetEnabled(CanUpgradeTownService(offer.Price));
+        }
+
+        private void AddTownStaffControl(TownBuilding building, bool assign, bool available)
+        {
+            var button = new Button(() =>
+            {
+                if (!available || !CanUpgradeTownService(0)) return;
+                pending = FarmCommand.ChangeTownStaff(farm.Revision, building.BuildingId, assign);
+                StartCoroutine(Run(pending));
+            }) { text = assign ? $"Assign resident to {building.Kind}" : $"Release resident from {building.Kind}" };
+            townServicePanel.Add(button);
+            townStaffControls.Add((button, available));
+        }
+
+        private bool CanUpgradeTownService(int price) =>
+            !busy && !reloadRequired && pending == null && farm != null && farm.Wallet.Coins >= price;
+
         private void RenderBuildingOption(FarmTown town, string kind, string name, Button button)
         {
             bool available = town.Catalog.TryGetValue(kind, out TownBuildingOption option);
@@ -177,25 +275,69 @@ namespace FarmLand.Empire.Prototype
             townSitePicker.style.display = town.Sites != null && farm.Expansion?.Owned == true
                 ? DisplayStyle.Flex : DisplayStyle.None;
             townSiteSummary.style.display = townSitePicker.style.display;
-            if (ReferenceEquals(displayedTownSites, town.Sites)) return;
-            displayedTownSites = town.Sites;
+            townSiteMap.style.display = townSitePicker.style.display;
+            townPlacementSelection.style.display = townSitePicker.style.display;
+            selectTownSiteInScene.style.display = townSiteGeometry != null && townSiteGeometry.gameObject.activeInHierarchy
+                ? DisplayStyle.Flex : DisplayStyle.None;
+            selectTownSiteInScene.text = selectingTownSite ? "Cancel scene site selection" : "Select site in the scene";
+            selectTownSiteInScene.SetEnabled(!busy);
+            if (!ReferenceEquals(displayedTownSites, town.Sites))
+                RebuildTownSiteMap(town.Sites);
+
+            townSitePicker.SetEnabled(!busy);
+            townPlacementSelection.text = townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite site)
+                ? $"Selected site: {townSitePicker.value} · {site.Zone} zoning"
+                : string.Empty;
+            foreach (var entry in townSiteMapButtons)
+            {
+                bool selected = entry.Key == townSitePicker.value;
+                entry.Value.SetEnabled(!busy && !selected);
+            }
+        }
+
+        private void RebuildTownSiteMap(TownSite[] sites)
+        {
+            displayedTownSites = sites;
             string selected = townSitePicker.value;
             townSiteChoices.Clear();
+            townSiteMapButtons.Clear();
+            townSiteMap.Clear();
             var choices = new List<string> { AutomaticSite };
-            var occupied = new List<string>();
             bool eastConnected = false;
-            foreach (TownSite site in town.Sites ?? Array.Empty<TownSite>())
+            foreach (string district in new[] { "west", "east" })
             {
-                if (site.District == "east" && site.Connected && !site.BridgeOnly) eastConnected = true;
-                if (site.OccupiedBy != null)
-                    occupied.Add($"{site.Site} · {site.OccupiedBy.Replace('_', ' ')}");
-                if (!site.Connected || site.OccupiedBy != null) continue;
-                string label = site.BridgeOnly ? "Bridge crossing" : $"{site.District} · {site.Site}";
-                townSiteChoices.Add(label, site);
-                choices.Add(label);
+                townSiteMap.Add(new Label(district == "west" ? "West district" : "East district"));
+                var zones = new Dictionary<string, VisualElement>();
+                foreach (TownSite site in sites ?? Array.Empty<TownSite>())
+                {
+                    if (site.District != district) continue;
+                    if (district == "east" && site.Connected && !site.BridgeOnly) eastConnected = true;
+                    if (!zones.TryGetValue(site.Zone, out VisualElement row))
+                    {
+                        townSiteMap.Add(new Label(site.Zone));
+                        row = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
+                        townSiteMap.Add(row);
+                        zones.Add(site.Zone, row);
+                    }
+
+                    string siteName = site.BridgeOnly ? "Bridge crossing" : site.Site;
+                    string label = site.BridgeOnly ? siteName : $"{district} · {siteName}";
+                    bool available = site.Connected && site.OccupiedBy == null;
+                    string status = site.OccupiedBy?.Replace('_', ' ') ?? (available ? "Vacant" : "Disconnected");
+                    var cell = new Button(() => townSitePicker.value = label)
+                    {
+                        text = $"{siteName} · {status}",
+                        style = { whiteSpace = WhiteSpace.Normal, minHeight = 36 }
+                    };
+                    cell.SetEnabled(available);
+                    row.Add(cell);
+                    if (!available) continue;
+                    townSiteChoices.Add(label, site);
+                    townSiteMapButtons.Add(label, cell);
+                    choices.Add(label);
+                }
             }
             townSiteSummary.text = eastConnected ? "East district connected" : "East district requires a bridge";
-            if (occupied.Count > 0) townSiteSummary.text += "\n" + string.Join("\n", occupied);
             townSitePicker.choices = choices;
             townSitePicker.SetValueWithoutNotify(choices.Contains(selected) ? selected : AutomaticSite);
         }
@@ -263,6 +405,102 @@ namespace FarmLand.Empire.Prototype
             townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite site);
             pending = FarmCommand.BuildTown(farm.Revision, kind, site?.Site);
             StartCoroutine(Run(pending));
+        }
+
+        private void RenderTownSiteGeometry(FarmTown town)
+        {
+            TownSite[] sites = farm?.Expansion?.Owned == true ? town?.Sites : null;
+            if (sites == null || fixedFarm == null || roadGeometry == null)
+            {
+                if (townSiteGeometry != null) townSiteGeometry.gameObject.SetActive(false);
+                selectingTownSite = false;
+                return;
+            }
+
+            if (townSiteGeometry == null)
+            {
+                townSiteGeometry = new GameObject("District construction sites").transform;
+                townSiteGeometry.SetParent(fixedFarm.transform, false);
+            }
+            townSiteGeometry.gameObject.SetActive(true);
+            if (!ReferenceEquals(renderedTownSiteGeometry, sites))
+            {
+                renderedTownSiteGeometry = sites;
+                foreach (var marker in townSceneSites)
+                {
+                    marker.Collider.gameObject.SetActive(false);
+                    Destroy(marker.Collider.gameObject);
+                }
+                townSceneSites.Clear();
+                var zones = new Dictionary<string, int>();
+                var positions = new Dictionary<string, int>();
+                Material material = roadGeometry.GetComponent<Renderer>().sharedMaterial;
+                foreach (TownSite site in sites)
+                {
+                    if (!zones.ContainsKey(site.Zone)) zones.Add(site.Zone, zones.Count);
+                    string districtZone = site.District + site.Zone;
+                    positions.TryGetValue(districtZone, out int column);
+                    positions[districtZone] = column + 1;
+                    bool occupied = site.OccupiedBy != null;
+                    var marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    marker.name = site.OccupiedBy ?? site.Site;
+                    marker.transform.SetParent(townSiteGeometry, false);
+                    float height = occupied ? 0.42f : 0.08f;
+                    marker.transform.localPosition = new Vector3(
+                        (site.District == "west" ? -3.8f : 0.4f) + column * 0.44f, height / 2, 3.8f + zones[site.Zone] * 0.34f);
+                    marker.transform.localScale = new Vector3(0.37f, height, 0.29f);
+                    var renderer = marker.GetComponent<Renderer>();
+                    renderer.sharedMaterial = material;
+                    townSceneSites.Add((site, marker.GetComponent<BoxCollider>(), renderer));
+                }
+            }
+
+            townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite selected);
+            foreach (var marker in townSceneSites)
+            {
+                Color color = marker.Site.Site == selected?.Site ? new Color(1f, 0.76f, 0.25f)
+                    : marker.Site.OccupiedBy != null ? new Color(0.78f, 0.57f, 0.36f)
+                    : marker.Site.Connected ? new Color(0.40f, 0.65f, 0.46f) : new Color(0.38f, 0.40f, 0.42f);
+                townSiteColors.SetColor("_Color", color);
+                townSiteColors.SetColor("_BaseColor", color);
+                marker.Renderer.SetPropertyBlock(townSiteColors);
+            }
+        }
+
+        private bool TrySelectTownSiteInScene(VisualElement root, Vector2 point)
+        {
+            if (!selectingTownSite) return false;
+            if (plotCamera == null || townSiteGeometry == null || !townSiteGeometry.gameObject.activeInHierarchy) return true;
+            Rect bounds = root.worldBound;
+            if (!bounds.Contains(point) || bounds.width <= 0 || bounds.height <= 0) return true;
+            Ray ray = plotCamera.ViewportPointToRay(new Vector3(
+                (point.x - bounds.xMin) / bounds.width, 1 - (point.y - bounds.yMin) / bounds.height, 0));
+            float nearest = plotCamera.farClipPlane;
+            TownSite selected = null;
+            foreach (var marker in townSceneSites)
+            {
+                if (marker.Collider.Raycast(ray, out RaycastHit hit, nearest))
+                {
+                    nearest = hit.distance;
+                    selected = marker.Site;
+                }
+            }
+            if (selected == null) return true;
+            if (!selected.Connected || selected.OccupiedBy != null)
+            {
+                status.text = selected.OccupiedBy != null ? "Choose a vacant construction site."
+                    : "Build a bridge to connect this construction site.";
+                return true;
+            }
+            foreach (var choice in townSiteChoices)
+            {
+                if (choice.Value.Site != selected.Site) continue;
+                selectingTownSite = false;
+                townSitePicker.value = choice.Key;
+                RenderTown();
+                break;
+            }
+            return true;
         }
 
         private void RenderServiceGeometry(FarmTown town)

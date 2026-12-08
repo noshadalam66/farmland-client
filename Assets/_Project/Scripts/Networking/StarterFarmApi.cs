@@ -54,6 +54,9 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("fieldQueueEnabled")]
         public bool FieldQueueEnabled { get; private set; }
 
+        [JsonProperty("cropBiome")] public string CropBiome { get; private set; }
+        [JsonProperty("cropBiomeGrowthPercent")] public System.Collections.Generic.Dictionary<string, int> CropBiomeGrowthPercent { get; private set; }
+
         [JsonProperty("cropGrowthMilliseconds")]
         public System.Collections.Generic.Dictionary<string, int> CropGrowthMilliseconds { get; private set; }
 
@@ -198,6 +201,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("prestigeAt")] public long PrestigeAt { get; private set; }
         [JsonProperty("canPrestige")] public bool CanPrestige { get; private set; }
         [JsonProperty("unlocks")] public FarmUnlock[] Unlocks { get; private set; }
+        [JsonProperty("daily")] public FarmSeason Daily { get; private set; }
+        [JsonProperty("weekly")] public FarmSeason Weekly { get; private set; }
         [JsonProperty("season")] public FarmSeason Season { get; private set; }
         [JsonProperty("level")] public int Level { get; private set; }
         [JsonProperty("title")] public string Title { get; private set; }
@@ -253,6 +258,7 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("serviceOffers")] public System.Collections.Generic.Dictionary<string, FactoryOffer> ServiceOffers { get; private set; }
         [JsonProperty("status")] public System.Collections.Generic.Dictionary<string, FactoryStatus> Status { get; private set; }
         [JsonProperty("inputs")] public System.Collections.Generic.Dictionary<string, int> Inputs { get; private set; }
+        [JsonProperty("boostPrice")] public int BoostPrice { get; private set; }
         [JsonProperty("maintenancePrice")] public int MaintenancePrice { get; private set; }
         [JsonProperty("upgradePrice")] public int UpgradePrice { get; private set; }
         [JsonProperty("wearLimit")] public int WearLimit { get; private set; }
@@ -293,6 +299,9 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FactoryBatch
     {
+        [JsonProperty("pausedAt")] public DateTimeOffset? PausedAt { get; private set; }
+        [JsonProperty("boosted")] public bool Boosted { get; private set; }
+        [JsonProperty("startsAt")] public DateTimeOffset? StartsAt { get; private set; }
         [JsonProperty("quality")] public string Quality { get; private set; }
         [JsonProperty("factory")] public string Factory { get; private set; }
         [JsonProperty("readyAt")] public DateTimeOffset ReadyAt { get; private set; }
@@ -430,8 +439,17 @@ namespace FarmLand.Empire.Networking
         public int Coins { get; private set; }
     }
 
+    public sealed class FarmCropSaleDay
+    {
+        [JsonProperty("day")] public string Day { get; private set; }
+        [JsonProperty("crop")] public string Crop { get; private set; }
+        [JsonProperty("units")] public long Units { get; private set; }
+        [JsonProperty("revenue")] public long Revenue { get; private set; }
+    }
+
     public sealed class FarmMarket
     {
+        [JsonProperty("history")] public FarmCropSaleDay[] History { get; private set; }
         [JsonProperty("sellPrices", Required = Required.Always)]
         public FarmInventory SellPrices { get; private set; }
 
@@ -477,6 +495,8 @@ namespace FarmLand.Empire.Networking
             "rice" => Rice ?? 0,
             "milk" => Milk ?? 0,
             "eggs" => Eggs ?? 0,
+            "flour" => Flour ?? 0,
+            "bread" => Bread ?? 0,
             _ => extraStock != null && extraStock.TryGetValue(crop, out var amount) && amount.Type == JTokenType.Integer
                 ? amount.Value<int>() : 0,
         };
@@ -577,7 +597,7 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FarmCommand
     {
-        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null, string industryCode = null, string townSite = null)
+        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null, string industryCode = null, string townSite = null, string townBuildingId = null)
         {
             if (expectedRevision < 0)
                 throw new ArgumentOutOfRangeException(nameof(expectedRevision));
@@ -594,6 +614,7 @@ namespace FarmLand.Empire.Networking
             ParcelCode = parcelCode;
             IndustryCode = industryCode;
             TownSite = townSite;
+            TownBuildingId = townBuildingId;
             ExpectedRevision = expectedRevision;
             CommandId = Guid.NewGuid();
         }
@@ -654,6 +675,15 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("townSite", NullValueHandling = NullValueHandling.Ignore)]
         public string TownSite { get; }
 
+        [JsonProperty("townBuildingId", NullValueHandling = NullValueHandling.Ignore)]
+        public string TownBuildingId { get; }
+
+        public static FarmCommand ChangeTownStaff(int revision, string buildingId, bool assign) =>
+            new FarmCommand(assign ? "assign_town_staff" : "release_town_staff", revision, townBuildingId: buildingId);
+
+        public static FarmCommand UpgradeTownService(int revision, string buildingId) =>
+            new FarmCommand("upgrade_town_service", revision, townBuildingId: buildingId);
+
         public static FarmCommand PayCityServices(int revision) => new FarmCommand("pay_city_services", revision);
 
         public static FarmCommand FactoryAction(int revision, string action, string code) =>
@@ -661,6 +691,9 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand BuyWorldParcel(int revision, string parcelCode) =>
             new FarmCommand("buy_world_parcel", revision, parcelCode: parcelCode);
+
+        public static FarmCommand ClaimRecurringQuest(int revision, bool weekly) =>
+            new FarmCommand(weekly ? "claim_weekly_quest" : "claim_daily_quest", revision);
 
         public static FarmCommand ClaimSeason(int revision) => new FarmCommand("claim_season", revision);
         public static FarmCommand ClaimPrestige(int revision) => new FarmCommand("claim_prestige", revision);
@@ -720,6 +753,9 @@ namespace FarmLand.Empire.Networking
 
         public static FarmCommand FulfilTownOrder(int revision, string key, string date) =>
             new FarmCommand("fulfil_town_order", revision, orderKey: key, orderDate: date);
+
+        public static FarmCommand CancelTownOrder(int revision, string key, string date) =>
+            new FarmCommand("cancel_town_order", revision, orderKey: key, orderDate: date);
 
         public static FarmCommand BuildTown(int revision, string building, string site = null)
         {
@@ -833,12 +869,13 @@ namespace FarmLand.Empire.Networking
             });
         }
 
-        public IEnumerator LoadHarvestLeaderboard(string idToken, Action<long, HarvestLeaderboard> complete, string category = null, string period = null, string date = null)
+        public IEnumerator LoadHarvestLeaderboard(string idToken, Action<long, HarvestLeaderboard> complete, string category = null, string period = null, string date = null, bool regional = false)
         {
             string route = category == null ? "/v1/leaderboard/harvests"
                 : "/v1/leaderboard/empires/" + Uri.EscapeDataString(category);
             if (category != null && period != null) route += "?period=" + Uri.EscapeDataString(period);
             if (category != null && period != null && date != null) route += "&date=" + Uri.EscapeDataString(date);
+            if (category != null && regional) route += (period == null ? "?" : "&") + "scope=region";
             return SendRequest(UnityWebRequest.kHttpVerbGET, route, idToken, null, request =>
             {
                 HarvestLeaderboard board = null;
@@ -850,6 +887,17 @@ namespace FarmLand.Empire.Networking
                 complete(request.responseCode, board);
             });
         }
+
+        public IEnumerator ReportLeaderboardScore(string idToken, string publicId, string category, Action<long> complete)
+        {
+            string body = JsonConvert.SerializeObject(new { publicId, category });
+            return SendRequest(UnityWebRequest.kHttpVerbPOST, "/v1/leaderboard/reports", idToken, body,
+                request => complete(request.responseCode));
+        }
+
+        public IEnumerator DeleteAccount(string idToken, Action<long> complete) =>
+            SendRequest(UnityWebRequest.kHttpVerbPOST, "/v1/account/delete", idToken, "{\"confirm\":true}",
+                request => complete(request.responseCode));
 
         public IEnumerator SetLeaderboardVisibility(string idToken, bool enabled, Action<long> complete)
         {

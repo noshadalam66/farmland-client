@@ -35,8 +35,12 @@ mergeInto(LibraryManager.library, {
     var dialog = document.createElement('dialog');
     dialog.setAttribute('aria-label', 'Choose pilot world center');
     Object.assign(dialog.style, { width: 'min(90vw, 760px)', padding: '16px', color: '#18251c' });
+    var drawBoundary = sideMeters === 0;
+    var firstCorner = null;
     var instructions = document.createElement('p');
-    instructions.textContent = 'Select the center of the terrain area. The outline previews the selected size.';
+    instructions.textContent = drawBoundary
+      ? 'Select two opposite corners to size a square world. The outline is the area that will be generated.'
+      : 'Select the center of the terrain area. The outline previews the selected size.';
     var searchForm = document.createElement('form');
     var place = document.createElement('input');
     place.type = 'search';
@@ -56,7 +60,7 @@ mergeInto(LibraryManager.library, {
     status.setAttribute('aria-live', 'polite');
     status.textContent = 'Loading map…';
     var confirm = document.createElement('button');
-    confirm.textContent = 'Use this location';
+    confirm.textContent = drawBoundary ? 'Use this boundary' : 'Use this location';
     confirm.disabled = true;
     var cancel = document.createElement('button');
     cancel.textContent = 'Cancel';
@@ -130,7 +134,7 @@ mergeInto(LibraryManager.library, {
         } else {
           searchStatus.textContent = 'Search unavailable. Choose a point on the map.';
         }
-        status.textContent = 'No location selected.';
+        status.textContent = drawBoundary ? 'Select the first corner.' : 'No location selected.';
         state.listener = map.addListener('click', function (event) {
           if (!event.latLng) return;
           var lat = event.latLng.lat();
@@ -142,9 +146,32 @@ mergeInto(LibraryManager.library, {
             status.textContent = 'That location is outside the supported coordinate range.';
             return;
           }
-          state.selected = { lat: lat, lng: lng };
+          var width = sideMeters;
+          if (drawBoundary) {
+            if (!firstCorner || state.selected) {
+              firstCorner = { lat: lat, lng: lng };
+              state.selected = null;
+              state.marker.setVisible(false);
+              confirm.disabled = true;
+              status.textContent = 'Select the opposite corner.';
+              return;
+            }
+
+            var centerLat = (lat + firstCorner.lat) / 2;
+            var longitudeDelta = (lng - firstCorner.lng + 540) % 360 - 180;
+            var latDistance = Math.abs(lat - firstCorner.lat) * 111320;
+            var lonDistance = Math.abs(longitudeDelta) * 111320 * Math.cos(centerLat * Math.PI / 180);
+            width = Math.round(Math.max(latDistance, lonDistance));
+            if (width < 500 || width > 3000) {
+              status.textContent = 'Choose an opposite corner 500–3000 metres away along at least one axis.';
+              return;
+            }
+            lat = centerLat;
+            lng = (firstCorner.lng + longitudeDelta / 2 + 540) % 360 - 180;
+          }
+          state.selected = { lat: lat, lng: lng, width: drawBoundary ? width : 0 };
           // Approximate the worker's square projected area in geographic coordinates.
-          var halfSideDegrees = sideMeters / 2 / 111320;
+          var halfSideDegrees = width / 2 / 111320;
           var halfWidthDegrees = halfSideDegrees / Math.cos(lat * Math.PI / 180);
           var wrapLongitude = function (degrees) { return (degrees + 540) % 360 - 180; };
           state.marker.setBounds({
@@ -154,7 +181,7 @@ mergeInto(LibraryManager.library, {
             east: wrapLongitude(lng + halfWidthDegrees)
           });
           state.marker.setVisible(true);
-          status.textContent = lat.toFixed(6) + ', ' + lng.toFixed(6) + ' · ' + (sideMeters * sideMeters / 1000000).toFixed(3).replace(/\.?0+$/, '') + ' km²';
+          status.textContent = lat.toFixed(6) + ', ' + lng.toFixed(6) + ' · ' + (width * width / 1000000).toFixed(3).replace(/\.?0+$/, '') + ' km²';
           confirm.disabled = false;
         });
       } catch (error) {
@@ -182,12 +209,13 @@ mergeInto(LibraryManager.library, {
   },
 
   FarmlandMapRead__deps: ['$FarmlandPilotMap'],
-  FarmlandMapRead: function (latitude, longitude) {
+  FarmlandMapRead: function (latitude, longitude, sideMeters) {
     var state = FarmlandPilotMap;
     var result = state.result;
     if (result === 1 && state.selected) {
       HEAPF64[latitude >> 3] = state.selected.lat;
       HEAPF64[longitude >> 3] = state.selected.lng;
+      HEAP32[sideMeters >> 2] = state.selected.width;
     }
     state.result = 0;
     if (result !== 0) state.selected = null;

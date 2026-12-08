@@ -1,6 +1,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEngine.Networking;
+using Newtonsoft.Json.Linq;
 using FarmLand.Empire.Networking;
 using FarmLand.Empire.Session;
 using UnityEngine;
@@ -13,6 +18,13 @@ namespace FarmLand.Empire.Prototype
     {
         [SerializeField] private string apiOrigin = "https://farm-api.example.com";
         [SerializeField] private string firebaseWebApiKey;
+        [SerializeField] private string firebaseAuthDomain;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern void FarmlandPrepareProviderAuth(string key, string domain);
+        [DllImport("__Internal")] private static extern int FarmlandStartProviderAuth(string providerId);
+        [DllImport("__Internal")] private static extern string FarmlandReadProviderAuth();
+#endif
         [SerializeField] private GameObject cropMarker;
         [SerializeField] private GameObject expansionGeometry;
         [SerializeField] private GameObject expansionCropMarker;
@@ -20,6 +32,15 @@ namespace FarmLand.Empire.Prototype
         [SerializeField] private Camera plotCamera;
         [SerializeField] private Collider starterPlotCollider;
         [SerializeField] private Collider expansionPlotCollider;
+
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private Button cancelNativeSignIn;
+        private bool nativeSignInCancelled;
+#endif
+        private VisualElement screenRoot;
+        private Rect previousSafeArea;
+        private Vector2 previousScreenSize;
+        private Vector2 previousRootSize;
 
         private const string LargeTextPreference = "farmland.large_text";
         private const string AnalyticsPreference = "farmland.optional_analytics";
@@ -55,7 +76,10 @@ namespace FarmLand.Empire.Prototype
         private Label status;
         private Label snapshotNotice;
         private Label plot;
-        private Label inventory;
+        private Label inventorySummary;
+        private Foldout warehouse;
+        private VisualElement warehouseStock;
+        private FarmState warehouseState;
         private DropdownField cropSelector;
         private Dictionary<string, int> displayedCropDurations;
         private Label cropDetails;
@@ -79,10 +103,16 @@ namespace FarmLand.Empire.Prototype
         private Button purchaseParcel;
         private VisualElement marketPanel;
         private Foldout financePanel;
+        private Foldout priceHistoryPanel;
+        private DropdownField priceHistoryCrop;
+        private Label priceHistoryDetails;
+        private FarmCropSaleDay[] displayedPriceHistory;
         private Label financeDetails;
         private Foldout progressionPanel;
         private Label progressionRank;
         private Label progressionDetails;
+        private Button claimDailyQuest;
+        private Button claimWeeklyQuest;
         private Button claimSeason;
         private Button claimPrestige;
         private FarmProgression displayedProgression;
@@ -115,6 +145,10 @@ namespace FarmLand.Empire.Prototype
                 api = new StarterFarmApi(origin);
                 worldOrigin = origin.GetLeftPart(UriPartial.Authority);
                 session = new FirebaseSession(firebaseWebApiKey.Trim());
+#if UNITY_WEBGL && !UNITY_EDITOR
+                if (!string.IsNullOrWhiteSpace(firebaseAuthDomain))
+                    FarmlandPrepareProviderAuth(firebaseWebApiKey.Trim(), firebaseAuthDomain.Trim());
+#endif
                 Render();
             }
             catch (ArgumentException)
@@ -138,6 +172,7 @@ namespace FarmLand.Empire.Prototype
 
         private void Update()
         {
+            UpdateScreenSafeArea();
             double now = Time.realtimeSinceStartupAsDouble;
             if (session != null && now >= nextHudRender)
             {
@@ -176,9 +211,29 @@ namespace FarmLand.Empire.Prototype
             StartCoroutine(Run(null, showReturnSummary: true));
         }
 
+        private void UpdateScreenSafeArea()
+        {
+            if (screenRoot == null) return;
+            Rect safe = Screen.safeArea;
+            var screen = new Vector2(Screen.width, Screen.height);
+            var layout = new Vector2(screenRoot.layout.width, screenRoot.layout.height);
+            if (screen.x <= 0 || screen.y <= 0 || !(layout.x > 0 && layout.y > 0) ||
+                (safe == previousSafeArea && screen == previousScreenSize && layout == previousRootSize)) return;
+
+            previousSafeArea = safe;
+            previousScreenSize = screen;
+            previousRootSize = layout;
+            screenRoot.style.paddingLeft = safe.xMin * layout.x / screen.x;
+            screenRoot.style.paddingRight = (screen.x - safe.xMax) * layout.x / screen.x;
+            screenRoot.style.paddingTop = (screen.y - safe.yMax) * layout.y / screen.y;
+            screenRoot.style.paddingBottom = safe.yMin * layout.y / screen.y;
+        }
+
         private void BuildScreen()
         {
             var root = GetComponent<UIDocument>().rootVisualElement;
+            screenRoot = root;
+            previousRootSize = Vector2.zero;
             root.Clear();
             root.pickingMode = PickingMode.Position;
             root.UnregisterCallback<ClickEvent>(SelectPlotFromScene);
@@ -227,7 +282,25 @@ namespace FarmLand.Empire.Prototype
             signIn.Add(password);
             signIn.Add(new Button(() => BeginAuthentication(false)) { text = "Sign in" });
             signIn.Add(new Button(() => BeginAuthentication(true)) { text = "Create account" });
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!string.IsNullOrWhiteSpace(firebaseAuthDomain))
+            {
+                signIn.Add(new Button(() => BeginProviderAuthentication("google.com")) { text = "Continue with Google" });
+                signIn.Add(new Button(() => BeginProviderAuthentication("apple.com")) { text = "Continue with Apple" });
+            }
+#elif (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            if (!string.IsNullOrWhiteSpace(firebaseAuthDomain))
+            {
+                signIn.Add(new Button(() => StartCoroutine(NativeProviderAuthentication("google.com"))) { text = "Continue with Google" });
+                signIn.Add(new Button(() => StartCoroutine(NativeProviderAuthentication("apple.com"))) { text = "Continue with Apple" });
+                cancelNativeSignIn = new Button(() => nativeSignInCancelled = true) { text = "Cancel browser sign-in" };
+                cancelNativeSignIn.style.display = DisplayStyle.None;
+                panel.Add(cancelNativeSignIn);
+            }
+#endif
 
+            wallet = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            panel.Add(wallet);
             controls = new ScrollView(ScrollViewMode.Vertical);
             controls.style.flexShrink = 1;
             controls.style.minHeight = 0;
@@ -247,9 +320,13 @@ namespace FarmLand.Empire.Prototype
             controls.Add(otherPlot);
             purchaseParcel = new Button(BuyParcel);
             controls.Add(purchaseParcel);
-            inventory = new Label();
-            inventory.style.whiteSpace = WhiteSpace.Normal;
-            controls.Add(inventory);
+            inventorySummary = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            controls.Add(inventorySummary);
+            warehouse = new Foldout { text = "Inventory", value = false };
+            warehouseStock = new VisualElement();
+            warehouse.Add(warehouseStock);
+            controls.Add(warehouse);
+            warehouseState = null;
             farmReturnPanel = new VisualElement();
             farmReturnPanel.style.display = DisplayStyle.None;
             farmReturnPanel.Add(new Label("Ready on your farm"));
@@ -293,13 +370,20 @@ namespace FarmLand.Empire.Prototype
             controls.Add(action);
             marketPanel = new VisualElement();
             controls.Add(marketPanel);
-            wallet = new Label();
-            marketPanel.Add(wallet);
+
             financePanel = new Foldout { text = "Farm finances", value = false };
             financeDetails = new Label();
             financeDetails.style.whiteSpace = WhiteSpace.Normal;
             financePanel.Add(financeDetails);
             marketPanel.Add(financePanel);
+            priceHistoryPanel = new Foldout { text = "Seven-day crop sale history", value = false };
+            priceHistoryCrop = new DropdownField("Crop", new List<string>(Array.ConvertAll(FarmInventory.CropCodes, CropLabel)), 0);
+            priceHistoryDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            priceHistoryCrop.RegisterValueChangedCallback(_ => RenderPriceHistory(farm?.Market?.History));
+            priceHistoryPanel.Add(priceHistoryCrop);
+            priceHistoryPanel.Add(priceHistoryDetails);
+            marketPanel.Add(priceHistoryPanel);
+            displayedPriceHistory = null;
             saleButtons.Clear();
             foreach (string crop in FarmInventory.CropCodes)
             {
@@ -323,8 +407,12 @@ namespace FarmLand.Empire.Prototype
             progressionDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             progressionPanel.Add(progressionRank);
             progressionPanel.Add(progressionDetails);
+            claimDailyQuest = new Button(() => ClaimRecurringQuest(false));
+            claimWeeklyQuest = new Button(() => ClaimRecurringQuest(true));
             claimSeason = new Button(() => ClaimProgressionReward(false));
             claimPrestige = new Button(() => ClaimProgressionReward(true));
+            progressionPanel.Add(claimDailyQuest);
+            progressionPanel.Add(claimWeeklyQuest);
             progressionPanel.Add(claimSeason);
             progressionPanel.Add(claimPrestige);
             controls.Add(progressionPanel);
@@ -376,6 +464,137 @@ namespace FarmLand.Empire.Prototype
             StartCoroutine(Authenticate(email.value.Trim(), secret, createAccount));
         }
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        private void BeginProviderAuthentication(string provider)
+        {
+            if (busy || session == null || session.SignedIn) return;
+            if (FarmlandStartProviderAuth(provider) == 0)
+            {
+                status.text = "Provider sign-in is unavailable. Check the connection and try again.";
+                return;
+            }
+            StartCoroutine(CompleteProviderAuthentication());
+        }
+
+        private IEnumerator CompleteProviderAuthentication()
+        {
+            busy = true;
+            status.text = "Complete sign-in in the browser window.";
+            Render();
+            string response;
+            do
+            {
+                yield return null;
+                response = FarmlandReadProviderAuth();
+            } while (string.IsNullOrEmpty(response));
+
+            JObject result = null;
+            try { result = JObject.Parse(response); }
+            catch (Newtonsoft.Json.JsonException) { }
+            busy = false;
+            if (result == null || !session.AcceptProviderSession(result))
+            {
+                status.text = (string)result?["error"] == "auth/account-exists-with-different-credential"
+                    ? "This email already uses another sign-in method. Use that method to open your existing farm."
+                    : "Provider sign-in could not be completed.";
+                Render();
+                yield break;
+            }
+            yield return Run(null, showReturnSummary: true);
+        }
+#endif
+
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private IEnumerator NativeProviderAuthentication(string provider)
+        {
+            if (busy || session == null || session.SignedIn || !worldOrigin.StartsWith("https://", StringComparison.Ordinal)) yield break;
+            busy = true;
+            nativeSignInCancelled = false;
+            cancelNativeSignIn.style.display = DisplayStyle.Flex;
+            status.text = "Starting browser sign-in…";
+            Render();
+            try
+            {
+                var secret = new byte[32];
+                using (var random = RandomNumberGenerator.Create()) random.GetBytes(secret);
+                string verifier = BitConverter.ToString(secret).Replace("-", "").ToLowerInvariant();
+                string challenge;
+                using (var sha = SHA256.Create())
+                    challenge = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(verifier))).Replace("-", "").ToLowerInvariant();
+
+                JObject started = null;
+                yield return NativeAuthRequest("start", new JObject { ["challenge"] = challenge, ["provider"] = provider },
+                    (code, data) => { if (code == 200) started = data; });
+                string id = (string)started?["session"];
+                string pairingCode = (string)started?["pairingCode"];
+                if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(pairingCode))
+                {
+                    status.text = "Browser sign-in is unavailable.";
+                    yield break;
+                }
+
+                status.text = $"Enter this code in your browser: {pairingCode.ToUpperInvariant()}. Return here after signing in.";
+                yield return new WaitForSecondsRealtime(2);
+                if (nativeSignInCancelled) yield break;
+                Application.OpenURL(worldOrigin + "/v1/native-auth/browser#session=" + Uri.EscapeDataString(id) +
+                    "&provider=" + Uri.EscapeDataString(provider));
+                double expires = Time.realtimeSinceStartupAsDouble + 295;
+                while (!nativeSignInCancelled && Time.realtimeSinceStartupAsDouble < expires)
+                {
+                    yield return new WaitForSecondsRealtime(2);
+                    long code = 0;
+                    string token = null;
+                    yield return NativeAuthRequest("redeem", new JObject { ["session"] = id, ["verifier"] = verifier },
+                        (response, data) => { code = response; token = (string)data?["token"]; });
+                    if (nativeSignInCancelled) yield break;
+                    if (!string.IsNullOrEmpty(token))
+                    {
+                        string firebaseToken = null;
+                        yield return session.AuthenticateWithCustomToken(token, value => firebaseToken = value);
+                        if (firebaseToken != null) break;
+                        status.text = "Could not finish sign-in. Start again.";
+                        yield break;
+                    }
+                    if (code == 202 || code == 0 || code >= 500) continue;
+                    break;
+                }
+                if (!session.SignedIn)
+                {
+                    status.text = "Browser sign-in expired. Start again.";
+                    yield break;
+                }
+            }
+            finally
+            {
+                if (nativeSignInCancelled) status.text = "Browser sign-in cancelled.";
+                cancelNativeSignIn.style.display = DisplayStyle.None;
+                busy = false;
+                Render();
+            }
+            yield return Run(null, showReturnSummary: true);
+        }
+
+        private IEnumerator NativeAuthRequest(string action, JObject body, Action<long, JObject> complete)
+        {
+            using var request = new UnityWebRequest(worldOrigin + "/v1/native-auth/" + action, UnityWebRequest.kHttpVerbPOST)
+            {
+                uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body.ToString())),
+                downloadHandler = new DownloadHandlerBuffer(),
+                redirectLimit = 0,
+                timeout = 10,
+            };
+            request.SetRequestHeader("Content-Type", "application/json");
+            yield return request.SendWebRequest();
+            JObject response = null;
+            if (request.responseCode == 200)
+            {
+                try { response = JObject.Parse(request.downloadHandler.text); }
+                catch (Newtonsoft.Json.JsonException) { }
+            }
+            complete(request.responseCode, response);
+        }
+#endif
+
         private IEnumerator Authenticate(string address, string secret, bool createAccount)
         {
             busy = true;
@@ -409,6 +628,7 @@ namespace FarmLand.Empire.Prototype
             selectionKey = null;
             failedWorldRequestId = null;
             SetCancellableWorld(null);
+            SetDeletableWorld(null);
             ResetWorldParcels();
             farm = null;
             if (plotSelector != null) plotSelector.index = 0;
@@ -442,6 +662,8 @@ namespace FarmLand.Empire.Prototype
             bool signedIn = session.SignedIn;
             RenderCropVisual(cropMarker, starterCropVisual, signedIn ? farm?.Plot : null);
             signIn.style.display = signedIn ? DisplayStyle.None : DisplayStyle.Flex;
+            wallet.style.display = signedIn && farm?.Wallet != null && !selectingPlot
+                ? DisplayStyle.Flex : DisplayStyle.None;
             controls.style.display = signedIn && !selectingPlot ? DisplayStyle.Flex : DisplayStyle.None;
             cancelPlotSelection.style.display = signedIn && selectingPlot ? DisplayStyle.Flex : DisplayStyle.None;
             signIn.SetEnabled(!busy);
@@ -544,7 +766,7 @@ namespace FarmLand.Empire.Prototype
                     : $"Buy tractor · {tractor.Price} coins · new crops grow {tractor.ReductionPercent}% faster";
             buyTractor.SetEnabled(CanBuyTractor());
             RenderCropCare(selected, remaining);
-            inventory.text = farm == null ? string.Empty : CropInventoryText(canChooseCrop);
+            RenderWarehouse();
 
             plot.text = farm == null ? (busy ? "Loading farm…" : "Farm unavailable")
                 : NeedsStarterParcel ? "Starter parcel available" : PlotStatus(selected, remaining);
@@ -565,6 +787,9 @@ namespace FarmLand.Empire.Prototype
             bool marketAvailable = farm?.Wallet != null && farm.Market != null;
             marketPanel.style.display = marketAvailable ? DisplayStyle.Flex : DisplayStyle.None;
             if (!marketAvailable) return;
+            FarmCropSaleDay[] history = farm.Market.History;
+            priceHistoryPanel.style.display = history != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!ReferenceEquals(history, displayedPriceHistory)) RenderPriceHistory(history);
             FarmFinance finance = farm.Finance;
             financePanel.style.display = finance != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (finance != null)
@@ -575,7 +800,7 @@ namespace FarmLand.Empire.Prototype
                     $"Open contracts {finance.OpenContracts} · {finance.OpenContractValue:N0} coins";
                 if (financeDetails.text != details) financeDetails.text = details;
             }
-            wallet.text = $"Coins: {farm.Wallet.Coins}";
+            wallet.text = $"Coins {farm.Wallet.Coins:N0}";
             foreach (var entry in saleButtons)
             {
                 int price = (farm.Market.NextSalePrices ?? farm.Market.SellPrices).Count(entry.Key);
@@ -586,12 +811,27 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
+        private void RenderPriceHistory(FarmCropSaleDay[] history)
+        {
+            displayedPriceHistory = history;
+            int index = priceHistoryCrop.index;
+            if (history == null || index < 0 || index >= FarmInventory.CropCodes.Length) return;
+            string crop = FarmInventory.CropCodes[index];
+            var lines = new List<string>();
+            foreach (FarmCropSaleDay sale in history)
+                if (sale.Crop == crop && sale.Units > 0)
+                    lines.Add($"{sale.Day} UTC · {(double)sale.Revenue / sale.Units:0.##} coins/unit · {sale.Units} sold");
+            priceHistoryDetails.text = lines.Count > 0 ? string.Join("\n", lines) : "No sales in the last seven UTC days.";
+        }
+
         private void RenderProgression()
         {
             FarmProgression progression = farm?.Progression;
             progressionPanel.style.display = progression != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (progression == null) return;
             bool canAct = !busy && !reloadRequired && pending == null;
+            RenderQuestClaim(claimDailyQuest, "daily", progression.Daily, canAct);
+            RenderQuestClaim(claimWeeklyQuest, "weekly", progression.Weekly, canAct);
             claimSeason.SetEnabled(canAct && progression.Season?.CanClaim == true);
             claimPrestige.SetEnabled(canAct && progression.CanPrestige);
             if (ReferenceEquals(progression, displayedProgression)) return;
@@ -608,6 +848,16 @@ namespace FarmLand.Empire.Prototype
             foreach (FarmUnlock unlock in progression.Unlocks ?? Array.Empty<FarmUnlock>())
                 if (!unlock.Unlocked) details.Add($"Level {unlock.Level} · {unlock.Name}");
             AddProgressionGoals(details, progression.Achievements);
+            if (progression.Daily != null)
+            {
+                details.Add($"Daily quests reset {progression.Daily.End} UTC");
+                AddProgressionGoals(details, progression.Daily.Goals);
+            }
+            if (progression.Weekly != null)
+            {
+                details.Add($"Weekly quests reset {progression.Weekly.End} UTC");
+                AddProgressionGoals(details, progression.Weekly.Goals);
+            }
             FarmSeason season = progression.Season;
             if (season != null)
             {
@@ -628,6 +878,23 @@ namespace FarmLand.Empire.Prototype
         {
             FarmUnlock[] unlocks = farm?.Progression?.Unlocks;
             return unlocks == null || Array.Find(unlocks, entry => entry.Key == key)?.Unlocked != false;
+        }
+
+        private static void RenderQuestClaim(Button button, string period, FarmSeason quest, bool canAct)
+        {
+            button.style.display = quest?.Reward > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            button.SetEnabled(canAct && quest?.CanClaim == true);
+            if (quest != null)
+                button.text = quest.Claimed ? $"{char.ToUpperInvariant(period[0])}{period.Substring(1)} reward claimed"
+                    : $"Claim {period} quest reward · {quest.Reward} coins";
+        }
+
+        private void ClaimRecurringQuest(bool weekly)
+        {
+            FarmSeason quest = weekly ? farm?.Progression?.Weekly : farm?.Progression?.Daily;
+            if (busy || reloadRequired || pending != null || quest?.CanClaim != true) return;
+            pending = FarmCommand.ClaimRecurringQuest(farm.Revision, weekly);
+            StartCoroutine(Run(pending));
         }
 
         private void ClaimProgressionReward(bool prestige)
@@ -659,6 +926,7 @@ namespace FarmLand.Empire.Prototype
 
         private void SetPlotSelection(bool selecting, bool both = false)
         {
+            if (selecting) selectingTownSite = false;
             if (selecting && (busy || reloadRequired || pending != null || farm?.Expansion?.Owned != true)) return;
             selectingPlot = selecting;
             selectingBothPlots = selecting && both;
@@ -672,8 +940,9 @@ namespace FarmLand.Empire.Prototype
 
         private void SelectPlotFromScene(ClickEvent click)
         {
-            if (!selectingPlot || busy || click.button != 0 || click.target is not VisualElement root ||
+            if (busy || click.button != 0 || click.target is not VisualElement root ||
                 root != click.currentTarget) return;
+            if (TrySelectTownSiteInScene(root, click.position) || !selectingPlot) return;
             int index = PlotAt(root, click.position);
             if (index < 0) return;
             if (!selectingBothPlots)
@@ -763,6 +1032,11 @@ namespace FarmLand.Empire.Prototype
             cropDetails.text = price > 0 ? $"{forecast} · {price} coins per unit" : forecast;
             int? nutrients = ExpansionSelected ? farm.Soil?.Expansion : farm.Soil?.Starter;
             if (nutrients.HasValue) cropDetails.text += $" · Soil nutrients {nutrients}% · Base yield 1";
+            if (farm.CropBiomeGrowthPercent != null && farm.CropBiomeGrowthPercent.TryGetValue(crop, out int growthPercent))
+            {
+                string change = growthPercent < 100 ? "shorter" : "longer";
+                cropDetails.text += $" · {farm.CropBiome} · {Math.Abs(100 - growthPercent)}% {change} growth time";
+            }
             cropDetails.style.display = DisplayStyle.Flex;
         }
 
@@ -978,17 +1252,50 @@ namespace FarmLand.Empire.Prototype
             cropSelector.SetValueWithoutNotify(choices.Contains(current) ? current : choices[0]);
         }
 
-        private string CropInventoryText(bool canChooseCrop)
+        private void RenderWarehouse()
         {
-            if (!canChooseCrop) return $"Wheat: {farm.Inventory.Wheat}";
-            var stock = new List<string>();
-            foreach (string crop in FarmInventory.CropCodes)
+            warehouse.style.display = farm == null ? DisplayStyle.None : DisplayStyle.Flex;
+            inventorySummary.style.display = warehouse.style.display;
+            if (farm == null || ReferenceEquals(farm, warehouseState)) return;
+
+            warehouseState = farm;
+            inventorySummary.text = farm.Inventory.HasCropVariety
+                ? $"Wheat {farm.Inventory.Wheat:N0} · Corn {farm.Inventory.Corn.GetValueOrDefault():N0} · Rice {farm.Inventory.Rice.GetValueOrDefault():N0}"
+                : $"Wheat {farm.Inventory.Wheat:N0}";
+            warehouseStock.Clear();
+            AddWarehouseGroup("Crops", FarmInventory.CropCodes);
+            AddWarehouseGroup("Animal products", new[] { "milk", "eggs", "wool", "meat" });
+            AddWarehouseGroup("Mill and bakery", new[] { "flour", "bread" });
+
+            FarmIndustry industry = farm.Industry;
+            if (industry?.Stock == null) return;
+
+            warehouseStock.Add(new Label("Factory products"));
+            bool hasFactoryStock = false;
+            foreach (var item in industry.Stock)
             {
-                int count = farm.Inventory.Count(crop);
-                if (count > 0 || crop == "wheat" || crop == "corn" || crop == "rice")
-                    stock.Add($"{CropLabel(crop)}: {count}");
+                if (item.Value <= 0) continue;
+                hasFactoryStock = true;
+                string description = $"{ProductName(item.Key)} · {item.Value:N0}";
+                if (industry.Freshness != null && industry.Freshness.TryGetValue(item.Key, out DateTimeOffset expiry))
+                    description += $" · Next lot expires {expiry.UtcDateTime:MMM d HH:mm} UTC";
+                warehouseStock.Add(new Label(description) { style = { whiteSpace = WhiteSpace.Normal } });
             }
-            return string.Join(" · ", stock);
+            if (!hasFactoryStock) warehouseStock.Add(new Label("No factory products in stock."));
+        }
+
+        private void AddWarehouseGroup(string title, IEnumerable<string> products)
+        {
+            warehouseStock.Add(new Label(title));
+            bool hasStock = false;
+            foreach (string product in products)
+            {
+                int count = farm.Inventory.Count(product);
+                if (count <= 0) continue;
+                hasStock = true;
+                warehouseStock.Add(new Label($"{ProductName(product)} · {count:N0}"));
+            }
+            if (!hasStock) warehouseStock.Add(new Label("No items in stock."));
         }
 
         private static string CropLabel(string crop) => string.IsNullOrEmpty(crop)
@@ -1152,6 +1459,7 @@ namespace FarmLand.Empire.Prototype
                 "insufficient_crop" => "There is no stock left to sell.",
                 "insufficient_coins" => "Earn more coins by selling crops.",
                 "parcel_already_owned" => "That parcel is already owned.",
+                "world_parcel_disconnected" => "Choose a parcel connected to your farm or owned land.",
                 "world_parcel_unavailable" => "This parcel is unavailable. Check the terrain and own the farm expansion first.",
                 "parcel_not_owned" => "Buy the parcel before planting there.",
                 "animal_treatment_unneeded" => "This animal does not need treatment.",
@@ -1161,6 +1469,11 @@ namespace FarmLand.Empire.Prototype
                 "factory_needs_maintenance" => "Service the factory before starting another batch.",
                 "factory_upgrade_max" => "This factory is already at its maximum tier.",
                 "factory_queue_full" => "Collect a factory batch to free a queue slot.",
+                "factory_queue_paused" => "Resume production before using this factory action.",
+                "factory_queue_not_paused" => "This factory is already running.",
+                "factory_no_active_batch" => "There is no active batch for this action.",
+                "factory_batch_already_boosted" => "The active batch has already been boosted.",
+                "factory_batch_not_cancellable" => "Only a queued batch that has not started can be cancelled.",
                 "factory_batch_not_ready" => "The next factory batch is still processing.",
                 "factory_storage_full" => "Sell factory goods to free storage.",
                 "factory_stock_empty" => "That factory product is out of stock.",
@@ -1206,6 +1519,11 @@ namespace FarmLand.Empire.Prototype
                 "town_requires_road_extension" => "Build the road extension before adding rowhouses.",
                 "town_requires_utilities" => "Add enough water, power, and wastewater capacity for more homes.",
                 "town_requires_clinic" => "Build a clinic before adding a hospital.",
+                "town_staff_full" => "All staffing slots are filled.",
+                "town_staff_empty" => "No residents are assigned to this building.",
+                "town_staff_unavailable" => "No residents are available for service staffing.",
+                "town_service_not_found" => "This service building cannot be upgraded.",
+                "town_service_max_tier" => "This service building is already fully upgraded.",
                 "town_requires_cottage" => "Build a cottage before adding this building.",
                 "town_requires_building" => "Build the required settlement facility first.",
                 "town_site_required" => "Choose a vacant construction site.",
@@ -1214,6 +1532,8 @@ namespace FarmLand.Empire.Prototype
                 "town_site_disconnected" => "Build a bridge to reach the east district.",
                 "city_budget_already_paid" => "City services are funded for this week.",
                 "progression_locked" => "Check Farm progression for this feature’s required level.",
+                "quest_not_ready" => "Complete the quest goals first.",
+                "quest_already_claimed" => "This quest reward was already claimed.",
                 "season_not_ready" => "Complete the seasonal goals first.",
                 "season_already_claimed" => "The season reward has already been claimed.",
                 "prestige_not_ready" => "Earn more XP before claiming prestige.",
@@ -1221,6 +1541,7 @@ namespace FarmLand.Empire.Prototype
                 "town_building_limit" => "This building type has reached its limit.",
                 "town_order_expired" => "The order date changed. The latest offers are shown.",
                 "town_order_locked" => "More residents are needed for this order.",
+                "town_order_cancelled" => "This order was cancelled for today.",
                 "town_order_fulfilled" => "This order was already filled today.",
                 "town_order_stock" => "There is not enough stock for this order.",
                 _ => "The action was rejected. The latest farm state is shown.",
