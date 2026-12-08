@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142218">
+  <title>FarmLand Empire</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #142218; color: #f4f8ef; }
+    body { margin: 0; }
+    main { position: fixed; inset: 0; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #loading { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; background: #142218; }
+    #loading[hidden], [hidden] { display: none; }
+    button, progress { margin: 12px auto; min-height: 32px; }
+    button { padding: 8px 20px; }
+    button:focus-visible, canvas:focus-visible { outline: 3px solid #c0e58b; outline-offset: -3px; }
+  </style>
+</head>
+<body>
+  <main aria-label="FarmLand Empire game">
+    <canvas id="game" aria-label="FarmLand Empire game view" tabindex="0"></canvas>
+    <section id="loading" aria-label="Game loading">
+      <h1>FarmLand Empire</h1>
+      <p id="status" role="status">Loading game…</p>
+      <progress id="progress" max="1" value="0" aria-label="Game loading progress"></progress>
+      <button id="retry" type="button" hidden>Reload game</button>
+    </section>
+    <noscript>Enable JavaScript to play FarmLand Empire.</noscript>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.getElementById("game");
+      const overlay = document.getElementById("loading");
+      const status = document.getElementById("status");
+      const progress = document.getElementById("progress");
+      const retry = document.getElementById("retry");
+      const build = "Build/";
+      const config = {
+        dataUrl: build + "{{{ DATA_FILENAME }}}",
+        frameworkUrl: build + "{{{ FRAMEWORK_FILENAME }}}",
+        codeUrl: build + "{{{ CODE_FILENAME }}}",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "{{{ COMPANY_NAME }}}",
+        productName: "{{{ PRODUCT_NAME }}}",
+        productVersion: "{{{ PRODUCT_VERSION }}}",
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+      };
+      function failed() {
+        status.textContent = "The game could not load. Check your connection and reload.";
+        progress.hidden = true;
+        retry.hidden = false;
+      }
+      retry.addEventListener("click", () => location.reload());
+      const loader = document.createElement("script");
+      loader.src = build + "{{{ LOADER_FILENAME }}}";
+      loader.onerror = failed;
+      loader.onload = () => {
+        Promise.resolve().then(() => createUnityInstance(canvas, config, value => {
+          progress.value = value;
+        })).then(() => {
+          overlay.hidden = true;
+        }).catch(failed);
+      };
+      document.body.appendChild(loader);
+    })();
+  </script>
+</body>
+</html>

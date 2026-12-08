@@ -299,6 +299,8 @@ namespace FarmLand.Empire.Prototype
             }
 #endif
 
+            wallet = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            panel.Add(wallet);
             controls = new ScrollView(ScrollViewMode.Vertical);
             controls.style.flexShrink = 1;
             controls.style.minHeight = 0;
@@ -368,8 +370,7 @@ namespace FarmLand.Empire.Prototype
             controls.Add(action);
             marketPanel = new VisualElement();
             controls.Add(marketPanel);
-            wallet = new Label();
-            marketPanel.Add(wallet);
+
             financePanel = new Foldout { text = "Farm finances", value = false };
             financeDetails = new Label();
             financeDetails.style.whiteSpace = WhiteSpace.Normal;
@@ -661,6 +662,8 @@ namespace FarmLand.Empire.Prototype
             bool signedIn = session.SignedIn;
             RenderCropVisual(cropMarker, starterCropVisual, signedIn ? farm?.Plot : null);
             signIn.style.display = signedIn ? DisplayStyle.None : DisplayStyle.Flex;
+            wallet.style.display = signedIn && farm?.Wallet != null && !selectingPlot
+                ? DisplayStyle.Flex : DisplayStyle.None;
             controls.style.display = signedIn && !selectingPlot ? DisplayStyle.Flex : DisplayStyle.None;
             cancelPlotSelection.style.display = signedIn && selectingPlot ? DisplayStyle.Flex : DisplayStyle.None;
             signIn.SetEnabled(!busy);
@@ -797,7 +800,7 @@ namespace FarmLand.Empire.Prototype
                     $"Open contracts {finance.OpenContracts} · {finance.OpenContractValue:N0} coins";
                 if (financeDetails.text != details) financeDetails.text = details;
             }
-            wallet.text = $"Coins: {farm.Wallet.Coins}";
+            wallet.text = $"Coins {farm.Wallet.Coins:N0}";
             foreach (var entry in saleButtons)
             {
                 int price = (farm.Market.NextSalePrices ?? farm.Market.SellPrices).Count(entry.Key);

@@ -49,6 +49,7 @@ namespace FarmLand.Empire.Editor
             string buildRoot = Path.GetFullPath(Path.Combine("Builds", buildType, target.ToString(), runId));
             Directory.CreateDirectory(buildRoot);
 
+            string previousWebTemplate = PlayerSettings.WebGL.template;
             bool previousBundleSetting = EditorUserBuildSettings.buildAppBundle;
             try
             {
@@ -67,6 +68,7 @@ namespace FarmLand.Empire.Editor
                     if (release) PhaseThreeAcceptance.VerifyFarmScene(controller);
                 });
                 if (target == BuildTarget.Android) EditorUserBuildSettings.buildAppBundle = release;
+                if (target == BuildTarget.WebGL) PlayerSettings.WebGL.template = "PROJECT:FarmLand";
 
                 string outputPath = Path.Combine(buildRoot, outputName);
                 BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -83,6 +85,7 @@ namespace FarmLand.Empire.Editor
             finally
             {
                 if (target == BuildTarget.Android) EditorUserBuildSettings.buildAppBundle = previousBundleSetting;
+                if (target == BuildTarget.WebGL) PlayerSettings.WebGL.template = previousWebTemplate;
                 if (AssetDatabase.IsValidFolder(generatedPath))
                 {
                     EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
