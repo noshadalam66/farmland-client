@@ -50,13 +50,22 @@ namespace FarmLand.Empire.Prototype
         private void BuildWorldControls()
         {
             if (fixedFarm == null || terrainMaterial == null) return;
-            controls.Add(new Button(ToggleWorld) { text = "Pilot world" });
+            controls.Add(LocalizedText(new Button(ToggleWorld), "Pilot world", "Mundo piloto"));
             worldPanel = new VisualElement();
             worldPanel.style.display = DisplayStyle.None;
             controls.Add(worldPanel);
             latitude = new TextField("Latitude");
             longitude = new TextField("Longitude");
             area = new DropdownField("Area (km²)", new List<string> { "1", "4", "9", "Custom" }, 0);
+            BindLabel(value => latitude.label = value, "Latitude", "Latitud");
+            BindLabel(value => longitude.label = value, "Longitude", "Longitud");
+            BindLabel(value => area.label = value, "Area (km²)", "Superficie (km²)");
+            BindLabel(value =>
+            {
+                int selection = Mathf.Max(0, area.index);
+                area.choices = new List<string> { "1", "4", "9", value };
+                area.SetValueWithoutNotify(area.choices[selection]);
+            }, "Custom", "Personalizada");
             worldPanel.Add(latitude);
             worldPanel.Add(longitude);
             worldPanel.Add(area);
@@ -80,7 +89,7 @@ namespace FarmLand.Empire.Prototype
             regionPanel.Add(regionStatus);
             regionPanel.Add(regionOptions);
             worldPanel.Add(regionPanel);
-            worldPanel.Add(new Button(() => StartCoroutine(PreviewWorld())) { text = "Preview terrain" });
+            worldPanel.Add(LocalizedText(new Button(() => StartCoroutine(PreviewWorld())), "Preview terrain", "Previsualizar terreno"));
             terrainPreview = new Label { enableRichText = false };
             terrainPreview.style.whiteSpace = WhiteSpace.Normal;
             worldPanel.Add(terrainPreview);
@@ -91,7 +100,7 @@ namespace FarmLand.Empire.Prototype
             area.RegisterValueChangedCallback(change =>
             {
                 ClearTerrainPreview();
-                bool custom = change.newValue == "Custom";
+                bool custom = area.index == 3;
                 customWidth.style.display = custom ? DisplayStyle.Flex : DisplayStyle.None;
                 if (!custom) polygonVertices.value = string.Empty;
             });
@@ -101,7 +110,7 @@ namespace FarmLand.Empire.Prototype
             });
             fictionalWorldAcknowledgment = new Toggle { text = "I understand" };
             worldPanel.Add(fictionalWorldAcknowledgment);
-            requestTerrain = new Button(SubmitWorld) { text = "Request terrain" };
+            requestTerrain = LocalizedText(new Button(SubmitWorld), "Request terrain", "Solicitar terreno");
             worldPanel.Add(requestTerrain);
             cancelTerrain = new Button(CancelTerrain) { text = "Cancel terrain request" };
             cancelTerrain.style.display = DisplayStyle.None;
@@ -248,7 +257,7 @@ namespace FarmLand.Empire.Prototype
 
         private bool TryReadWorldWidth(out int sideMeters)
         {
-            if (area.value != "Custom")
+            if (area.index != 3)
             {
                 sideMeters = 1000 * (area.index + 1);
                 return true;
@@ -306,7 +315,7 @@ namespace FarmLand.Empire.Prototype
             latitude.value = lat.ToString("R", CultureInfo.InvariantCulture);
             longitude.value = lon.ToString("R", CultureInfo.InvariantCulture);
             if (width <= 0) return;
-            area.value = "Custom";
+            area.index = 3;
             customWidth.value = width.ToString(CultureInfo.InvariantCulture);
         }
 
@@ -330,7 +339,7 @@ namespace FarmLand.Empire.Prototype
             if (!TryReadWorldWidth(out int width)) return false;
             int axis = (width + 999) / 1000;
             areaKm2 = axis * axis;
-            if (area.value == "Custom") sideMeters = width;
+            if (area.index == 3) sideMeters = width;
             return true;
         }
 
