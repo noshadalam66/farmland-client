@@ -193,9 +193,22 @@ namespace FarmLand.Empire.Prototype
             return industry.Stock.TryGetValue(code, out int manufactured) ? manufactured : farm.Inventory.Count(code);
         }
 
-        private static string StockDescription(Dictionary<string, int> items) =>
+        private string StockDescription(Dictionary<string, int> items) =>
             string.Join(", ", items.Select(item => $"{item.Value} {ProductName(item.Key)}"));
 
-        private static string ProductName(string code) => code.Replace('_', ' ');
+        private string ProductName(string code)
+        {
+            string english = code.Replace('_', ' ');
+            return spanish ? code switch
+            {
+                "wheat" => "trigo", "corn" => "maíz", "rice" => "arroz",
+                "vegetables" => "verduras", "potato" => "patata", "barley" => "cebada",
+                "soybean" => "soja", "cotton" => "algodón", "sugarcane" => "caña de azúcar",
+                "fruit" => "fruta", "milk" => "leche", "eggs" => "huevos",
+                "wool" => "lana", "meat" => "carne", "flour" => "harina", "bread" => "pan",
+                "yogurt" => "yogur", "packaged_rice" => "arroz envasado", "clothing" => "ropa",
+                _ => english
+            } : english;
+        }
     }
 }

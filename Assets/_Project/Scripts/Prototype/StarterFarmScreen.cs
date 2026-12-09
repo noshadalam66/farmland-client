@@ -279,6 +279,8 @@ namespace FarmLand.Empire.Prototype
                 PlayerPrefs.SetString(LanguagePreference, spanish ? "es" : "en");
                 PlayerPrefs.Save();
                 foreach (Action updateLabel in localizedLabels) updateLabel();
+                displayedPriceHistory = null;
+                warehouseState = null;
                 if (session != null) Render();
             });
             panel.Add(language);
@@ -986,6 +988,11 @@ namespace FarmLand.Empire.Prototype
                     $"Revenue {finance.Revenue:N0} · Expenses {finance.Expenses:N0} · Refunds {finance.Refunds:N0}\n" +
                     $"Net cash flow {finance.CashFlow:N0} coins\nEstimated stock value {finance.InventoryValue:N0} coins\n" +
                     $"Open contracts {finance.OpenContracts} · {finance.OpenContractValue:N0} coins";
+                if (spanish)
+                    details = $"Período de siete días · {finance.PeriodStart} a {finance.PeriodEnd} UTC\n" +
+                        $"Ingresos {finance.Revenue:N0} · Gastos {finance.Expenses:N0} · Reembolsos {finance.Refunds:N0}\n" +
+                        $"Flujo de caja neto {finance.CashFlow:N0} monedas\nValor estimado de existencias {finance.InventoryValue:N0} monedas\n" +
+                        $"Contratos abiertos {finance.OpenContracts} · {finance.OpenContractValue:N0} monedas";
                 if (financeDetails.text != details) financeDetails.text = details;
             }
             wallet.text = Translate($"Coins {farm.Wallet.Coins:N0}", $"Monedas {farm.Wallet.Coins:N0}");
@@ -993,7 +1000,7 @@ namespace FarmLand.Empire.Prototype
             {
                 int price = (farm.Market.NextSalePrices ?? farm.Market.SellPrices).Count(entry.Key);
                 entry.Value.style.display = price > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-                entry.Value.text = $"Sell {CropLabel(entry.Key)} · {price} coins";
+                entry.Value.text = Translate($"Sell {CropLabel(entry.Key)} · {price} coins", $"Vender {ProductName(entry.Key)} · {price} monedas");
                 entry.Value.SetEnabled(!busy && !reloadRequired && pending == null &&
                     price > 0 && farm.Inventory.Count(entry.Key) > 0);
             }
@@ -1008,8 +1015,9 @@ namespace FarmLand.Empire.Prototype
             var lines = new List<string>();
             foreach (FarmCropSaleDay sale in history)
                 if (sale.Crop == crop && sale.Units > 0)
-                    lines.Add($"{sale.Day} UTC · {(double)sale.Revenue / sale.Units:0.##} coins/unit · {sale.Units} sold");
-            priceHistoryDetails.text = lines.Count > 0 ? string.Join("\n", lines) : "No sales in the last seven UTC days.";
+                    lines.Add(Translate($"{sale.Day} UTC · {(double)sale.Revenue / sale.Units:0.##} coins/unit · {sale.Units} sold",
+                        $"{sale.Day} UTC · {(double)sale.Revenue / sale.Units:0.##} monedas/unidad · {sale.Units} vendidas"));
+            priceHistoryDetails.text = lines.Count > 0 ? string.Join("\n", lines) : Translate("No sales in the last seven UTC days.", "No hubo ventas en los últimos siete días UTC.");
         }
 
         private void RenderProgression()
@@ -1452,14 +1460,14 @@ namespace FarmLand.Empire.Prototype
                 ? $"Wheat {farm.Inventory.Wheat:N0} · Corn {farm.Inventory.Corn.GetValueOrDefault():N0} · Rice {farm.Inventory.Rice.GetValueOrDefault():N0}"
                 : $"Wheat {farm.Inventory.Wheat:N0}";
             warehouseStock.Clear();
-            AddWarehouseGroup("Crops", FarmInventory.CropCodes);
-            AddWarehouseGroup("Animal products", new[] { "milk", "eggs", "wool", "meat" });
-            AddWarehouseGroup("Mill and bakery", new[] { "flour", "bread" });
+            AddWarehouseGroup(Translate("Crops", "Cultivos"), FarmInventory.CropCodes);
+            AddWarehouseGroup(Translate("Animal products", "Productos ganaderos"), new[] { "milk", "eggs", "wool", "meat" });
+            AddWarehouseGroup(Translate("Mill and bakery", "Molino y panadería"), new[] { "flour", "bread" });
 
             FarmIndustry industry = farm.Industry;
             if (industry?.Stock == null) return;
 
-            warehouseStock.Add(new Label("Factory products"));
+            warehouseStock.Add(new Label(Translate("Factory products", "Productos de fábrica")));
             bool hasFactoryStock = false;
             foreach (var item in industry.Stock)
             {
@@ -1470,7 +1478,7 @@ namespace FarmLand.Empire.Prototype
                     description += $" · Next lot expires {expiry.UtcDateTime:MMM d HH:mm} UTC";
                 warehouseStock.Add(new Label(description) { style = { whiteSpace = WhiteSpace.Normal } });
             }
-            if (!hasFactoryStock) warehouseStock.Add(new Label("No factory products in stock."));
+            if (!hasFactoryStock) warehouseStock.Add(new Label(Translate("No factory products in stock.", "No hay productos de fábrica en existencias.")));
         }
 
         private void AddWarehouseGroup(string title, IEnumerable<string> products)
@@ -1484,7 +1492,7 @@ namespace FarmLand.Empire.Prototype
                 hasStock = true;
                 warehouseStock.Add(new Label($"{ProductName(product)} · {count:N0}"));
             }
-            if (!hasStock) warehouseStock.Add(new Label("No items in stock."));
+            if (!hasStock) warehouseStock.Add(new Label(Translate("No items in stock.", "No hay existencias.")));
         }
 
         private static string CropLabel(string crop) => string.IsNullOrEmpty(crop)

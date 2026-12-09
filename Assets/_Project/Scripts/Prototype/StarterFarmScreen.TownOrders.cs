@@ -37,7 +37,7 @@ namespace FarmLand.Empire.Prototype
             if (orders == null) return;
 
             townOrdersDate.text = TownOrderDayEnded()
-                ? "A new order day has started. Refresh for the latest offers."
+                ? Translate("A new order day has started. Refresh for the latest offers.", "Comenzó un nuevo día de pedidos. Actualiza para ver las ofertas.")
                 : $"{orders.Date} UTC";
             if (!ReferenceEquals(orders.Offers, displayedOrders))
             {
@@ -48,7 +48,7 @@ namespace FarmLand.Empire.Prototype
                 {
                     var button = new Button(() => FulfilTownOrder(offer.Key));
                     townOrderRows.Add(button);
-                    var cancel = new Button(() => CancelTownOrder(offer)) { text = $"Cancel {offer.Item.Replace('_', ' ')} contract" };
+                    var cancel = new Button(() => CancelTownOrder(offer));
                     townOrderRows.Add(cancel);
                     orderButtons.Add((offer, button, cancel));
                 }
@@ -57,14 +57,28 @@ namespace FarmLand.Empire.Prototype
             foreach (var row in orderButtons)
             {
                 TownOrderOffer offer = row.Offer;
-                string channel = offer.Channel == "export" ? "Export" :
-                    offer.Channel == "wholesale" ? "Wholesale" : "Town retail";
-                string title = $"{channel} · {offer.Quantity} {offer.Item.Replace('_', ' ')} · {offer.Reward} coins";
-                row.Button.text = offer.Fulfilled ? $"{title} · Filled"
-                    : offer.Cancelled ? $"{title} · Cancelled"
-                    : offer.Unlocked ? title : $"{title} · {offer.LockedReason ?? $"Needs {offer.MinimumResidents} residents"}";
+                string channel = offer.Channel == "export" ? Translate("Export", "Exportación")
+                    : offer.Channel == "wholesale" ? Translate("Wholesale", "Venta mayorista")
+                    : Translate("Town retail", "Venta local");
+                string itemName = ProductName(offer.Item);
+                string title = Translate($"{channel} · {offer.Quantity} {itemName} · {offer.Reward} coins",
+                    $"{channel} · {offer.Quantity} {itemName} · {offer.Reward} monedas");
+                string fallback = Translate($"Needs {offer.MinimumResidents} residents", $"Requiere {offer.MinimumResidents} residentes");
+                string lockedReason = spanish ? offer.LockedReason switch
+                {
+                    "Needs 3 staffed jobs" => "Requiere 3 puestos cubiertos",
+                    "Needs 4 staffed jobs" => "Requiere 4 puestos cubiertos",
+                    "Needs a road extension" => "Requiere ampliar la carretera",
+                    string reason when reason == $"Needs {offer.MinimumResidents} residents" => fallback,
+                    null => fallback,
+                    _ => offer.LockedReason
+                } : offer.LockedReason ?? fallback;
+                row.Button.text = offer.Fulfilled ? Translate($"{title} · Filled", $"{title} · Completado")
+                    : offer.Cancelled ? Translate($"{title} · Cancelled", $"{title} · Cancelado")
+                    : offer.Unlocked ? title : $"{title} · {lockedReason}";
                 if (!offer.Fulfilled && !offer.Cancelled && !OrderLevelUnlocked(offer))
-                    row.Button.text = $"{title} · see Farm progression";
+                    row.Button.text = Translate($"{title} · see Farm progression", $"{title} · consulta el progreso de la granja");
+                row.Cancel.text = Translate($"Cancel {itemName} contract", $"Cancelar contrato de {itemName}");
                 row.Button.SetEnabled(CanFulfilOrder(offer));
                 row.Cancel.style.display = offer.Unlocked && OrderLevelUnlocked(offer) && !offer.Fulfilled && !offer.Cancelled
                     ? DisplayStyle.Flex : DisplayStyle.None;
