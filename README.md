@@ -570,3 +570,20 @@ their shared opt-in preference.
 Empire leaderboards support live, weekly, monthly and quarterly seasonal
 views. Use Previous period to browse history and Current period to return.
 Each published view displays its snapshot date in UTC.
+
+### Phase 19 player experience checks
+
+- Open the Farm, Animals, Build, Market and More tabs. Check that switching
+  pages leaves the active farm, pending command and selected plot intact.
+- Use Tab to focus navigation, then Left, Right, Home and End to change pages.
+  Confirm keyboard focus stays visible. On Android and iOS, toggle **Larger
+  controls** and verify the controls fit in portrait and landscape.
+- Switch **Language / Idioma** from English to Español before and after
+  signing in. Verify sign-in labels, wallet, navigation, settings headings,
+  help and farming hints, then restart to check the saved preference.
+  Detailed panels and service messages still use English.
+- Generate a world, complete the starter plot, plant and harvest, and resume
+  on each installed client. Capture screenshots of the sign-in screen,
+  farm, world picker, livestock, market and settlement for the release record.
+- Open **Game info** on web to verify account instructions, release notes and
+  issue reporting. Close the dialog using the keyboard and return to play.

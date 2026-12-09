@@ -43,6 +43,9 @@ namespace FarmLand.Empire.Prototype
         private Button[] farmTabs;
         private Button signOutButton;
         private int selectedFarmTab;
+        private const string LanguagePreference = "farmland.language";
+        private bool spanish;
+        private readonly List<Action> localizedLabels = new List<Action>();
         private const string TouchTargetsPreference = "farmland.large_touch_targets";
         private const string FarmingGuidePreference = "farmland.show_farming_guide";
         private Rect previousSafeArea;
@@ -242,6 +245,8 @@ namespace FarmLand.Empire.Prototype
             screenRoot = root;
             previousRootSize = Vector2.zero;
             root.Clear();
+            localizedLabels.Clear();
+            spanish = PlayerPrefs.GetString(LanguagePreference, "en") == "es";
             root.pickingMode = PickingMode.Position;
             root.UnregisterCallback<ClickEvent>(SelectPlotFromScene);
             root.RegisterCallback<ClickEvent>(SelectPlotFromScene);
@@ -267,14 +272,26 @@ namespace FarmLand.Empire.Prototype
                 PlayerPrefs.GetInt(TouchTargetsPreference, Application.isMobilePlatform ? 1 : 0) != 0);
             var title = new Label("FarmLand Empire");
             panel.Add(title);
+            var language = new DropdownField("Language / Idioma", new List<string> { "English", "Español" }, spanish ? 1 : 0);
+            language.RegisterValueChangedCallback(_ =>
+            {
+                spanish = language.index == 1;
+                PlayerPrefs.SetString(LanguagePreference, spanish ? "es" : "en");
+                PlayerPrefs.Save();
+                foreach (Action updateLabel in localizedLabels) updateLabel();
+                if (session != null) Render();
+            });
+            panel.Add(language);
             var analytics = new Toggle { text = "Share optional usage counts", value = PlayerPrefs.GetInt(AnalyticsPreference, 0) != 0 };
             analytics.RegisterValueChangedCallback(change =>
             {
                 PlayerPrefs.SetInt(AnalyticsPreference, change.newValue ? 1 : 0);
                 PlayerPrefs.Save();
             });
+            BindLabel(value => analytics.text = value, "Share optional usage counts", "Compartir estadísticas de uso opcionales");
             panel.Add(analytics);
             var largeText = new Toggle { text = "Larger text", value = PlayerPrefs.GetInt(LargeTextPreference, 0) != 0 };
+            BindLabel(value => largeText.text = value, "Larger text", "Texto más grande");
             panel.Add(largeText);
             ApplyTextSize(panel, title, largeText.value);
             largeText.RegisterValueChangedCallback(change =>
@@ -288,21 +305,23 @@ namespace FarmLand.Empire.Prototype
             panel.Add(signIn);
             email = new TextField("Email");
             password = new TextField("Password") { isPasswordField = true };
+            BindLabel(value => email.label = value, "Email", "Correo electrónico");
+            BindLabel(value => password.label = value, "Password", "Contraseña");
             signIn.Add(email);
             signIn.Add(password);
-            signIn.Add(new Button(() => BeginAuthentication(false)) { text = "Sign in" });
-            signIn.Add(new Button(() => BeginAuthentication(true)) { text = "Create account" });
+            signIn.Add(LocalizedText(new Button(() => BeginAuthentication(false)), "Sign in", "Iniciar sesión"));
+            signIn.Add(LocalizedText(new Button(() => BeginAuthentication(true)), "Create account", "Crear cuenta"));
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (!string.IsNullOrWhiteSpace(firebaseAuthDomain))
             {
-                signIn.Add(new Button(() => BeginProviderAuthentication("google.com")) { text = "Continue with Google" });
-                signIn.Add(new Button(() => BeginProviderAuthentication("apple.com")) { text = "Continue with Apple" });
+                signIn.Add(LocalizedText(new Button(() => BeginProviderAuthentication("google.com")), "Continue with Google", "Continuar con Google"));
+                signIn.Add(LocalizedText(new Button(() => BeginProviderAuthentication("apple.com")), "Continue with Apple", "Continuar con Apple"));
             }
 #elif (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             if (!string.IsNullOrWhiteSpace(firebaseAuthDomain))
             {
-                signIn.Add(new Button(() => StartCoroutine(NativeProviderAuthentication("google.com"))) { text = "Continue with Google" });
-                signIn.Add(new Button(() => StartCoroutine(NativeProviderAuthentication("apple.com"))) { text = "Continue with Apple" });
+                signIn.Add(LocalizedText(new Button(() => StartCoroutine(NativeProviderAuthentication("google.com"))), "Continue with Google", "Continuar con Google"));
+                signIn.Add(LocalizedText(new Button(() => StartCoroutine(NativeProviderAuthentication("apple.com"))), "Continue with Apple", "Continuar con Apple"));
                 cancelNativeSignIn = new Button(() => nativeSignInCancelled = true) { text = "Cancel browser sign-in" };
                 cancelNativeSignIn.style.display = DisplayStyle.None;
                 panel.Add(cancelNativeSignIn);
@@ -339,10 +358,10 @@ namespace FarmLand.Empire.Prototype
             warehouseState = null;
             farmReturnPanel = new VisualElement();
             farmReturnPanel.style.display = DisplayStyle.None;
-            farmReturnPanel.Add(new Label("Ready on your farm"));
+            farmReturnPanel.Add(LocalizedText(new Label(), "Ready on your farm", "Listo en tu granja"));
             farmReturnDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             farmReturnPanel.Add(farmReturnDetails);
-            farmReturnPanel.Add(new Button(() => ShowFarmReturn(null)) { text = "Continue" });
+            farmReturnPanel.Add(LocalizedText(new Button(() => ShowFarmReturn(null)), "Continue", "Continuar"));
             controls.Insert(0, farmReturnPanel);
             cropSelector = new DropdownField("Crop", new List<string> { "Wheat", "Corn", "Rice" }, 0);
             controls.Add(cropSelector);
@@ -401,10 +420,10 @@ namespace FarmLand.Empire.Prototype
                 saleButtons.Add(crop, sell);
                 marketPanel.Add(sell);
             }
-            refresh = new Button(() => StartCoroutine(Run(null))) { text = "Refresh farm" };
+            refresh = LocalizedText(new Button(() => StartCoroutine(Run(null))), "Refresh farm", "Actualizar granja");
             controls.Add(refresh);
             BuildWorldControls();
-            signOutButton = new Button(SignOut) { text = "Sign out" };
+            signOutButton = LocalizedText(new Button(SignOut), "Sign out", "Cerrar sesión");
             controls.Add(signOutButton);
 
             farmHint = new Label();
@@ -417,6 +436,7 @@ namespace FarmLand.Empire.Prototype
                 PlayerPrefs.Save();
                 Render();
             });
+            BindLabel(value => showFarmGuide.text = value, "Show farming guide", "Mostrar guía de la granja");
             controls.Add(showFarmGuide);
             BuildLivestockPanel();
             progressionPanel = new Foldout { text = "Farm progression", value = false };
@@ -458,6 +478,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildFarmNavigation(VisualElement panel, VisualElement refreshButton)
         {
             string[] tabs = { "Farm", "Animals", "Build", "Market", "More" };
+            string[] spanishTabs = { "Granja", "Animales", "Construir", "Mercado", "Más" };
             farmPages = new VisualElement[tabs.Length];
             farmTabs = new Button[tabs.Length];
             farmNavigation = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
@@ -470,10 +491,10 @@ namespace FarmLand.Empire.Prototype
             {
                 int index = i;
                 farmPages[i] = new VisualElement();
-                var button = new Button(() => SelectFarmTab(index)) { text = tabs[i] };
+                var button = LocalizedText(new Button(() => SelectFarmTab(index)), tabs[i], spanishTabs[i]);
                 button.style.flexGrow = 1;
                 button.style.minHeight = 44;
-                button.tooltip = $"Open {tabs[i]}";
+                BindLabel(value => button.tooltip = value, $"Open {tabs[i]}", $"Abrir {spanishTabs[i]}");
                 button.RegisterCallback<KeyDownEvent>(evt =>
                 {
                     int destination = evt.keyCode switch
@@ -529,7 +550,8 @@ namespace FarmLand.Empire.Prototype
         private void BuildHelpAndSettings(VisualElement page, VisualElement panel)
         {
             const string FrameRatePreference = "farmland.frame_rate";
-            var settings = new Foldout { text = "Settings", value = false };
+            var settings = new Foldout { value = false };
+            BindLabel(value => settings.text = value, "Settings", "Ajustes");
             var touchTargets = new Toggle
             {
                 text = "Larger controls",
@@ -541,6 +563,7 @@ namespace FarmLand.Empire.Prototype
                 PlayerPrefs.SetInt(TouchTargetsPreference, change.newValue ? 1 : 0);
                 PlayerPrefs.Save();
             });
+            BindLabel(value => touchTargets.text = value, "Larger controls", "Controles más grandes");
             settings.Add(touchTargets);
             var frameRate = new DropdownField("Frame rate", new List<string> { "Device default", "30 FPS", "60 FPS" },
                 Mathf.Clamp(PlayerPrefs.GetInt(FrameRatePreference, 0), 0, 2));
@@ -558,18 +581,41 @@ namespace FarmLand.Empire.Prototype
             });
             frameRate.style.display = Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer
                 ? DisplayStyle.Flex : DisplayStyle.None;
+            BindLabel(value => frameRate.label = value, "Frame rate", "Fotogramas por segundo");
             settings.Add(frameRate);
             page.Add(settings);
 
-            var help = new Foldout { text = "Help", value = false };
-            foreach (string item in new[] {
-                "Farm · Buy the starter parcel, plant seeds, and harvest when the timer ends.",
-                "World · Pick a region and preview its terrain before generating it.",
-                "Reconnect · Refresh the farm after a connection loss. Use the support reference when reporting an error.",
-                "Account · Review your profile, privacy, and deletion options under More."
-            })
-                help.Add(new Label(item) { style = { whiteSpace = WhiteSpace.Normal } });
+            var help = new Foldout { value = false };
+            BindLabel(value => help.text = value, "Help", "Ayuda");
+            (string English, string Spanish)[] instructions =
+            {
+                ("Farm · Buy the starter parcel, plant seeds, and harvest when the timer ends.",
+                    "Granja · Compra la parcela inicial, siembra y cosecha cuando termine el tiempo."),
+                ("World · Pick a region and preview its terrain before generating it.",
+                    "Mundo · Elige una región y previsualiza el terreno antes de generarlo."),
+                ("Reconnect · Refresh the farm after a connection loss. Use the support reference when reporting an error.",
+                    "Conexión · Actualiza la granja si pierdes la conexión. Incluye la referencia de soporte al informar de un error."),
+                ("Account · Review your profile, privacy, and deletion options under More.",
+                    "Cuenta · Consulta tu perfil, privacidad y opciones de eliminación en Más.")
+            };
+            foreach (var item in instructions)
+                help.Add(LocalizedText(new Label { style = { whiteSpace = WhiteSpace.Normal } }, item.English, item.Spanish));
             page.Add(help);
+        }
+
+        private string Translate(string english, string spanishText) => spanish ? spanishText : english;
+
+        private void BindLabel(Action<string> apply, string english, string spanishText)
+        {
+            void UpdateLabel() => apply(Translate(english, spanishText));
+            localizedLabels.Add(UpdateLabel);
+            UpdateLabel();
+        }
+
+        private T LocalizedText<T>(T element, string english, string spanishText) where T : TextElement
+        {
+            BindLabel(value => element.text = value, english, spanishText);
+            return element;
         }
 
         private static void ApplyTextSize(VisualElement panel, Label title, bool large)
@@ -938,7 +984,7 @@ namespace FarmLand.Empire.Prototype
                     $"Open contracts {finance.OpenContracts} · {finance.OpenContractValue:N0} coins";
                 if (financeDetails.text != details) financeDetails.text = details;
             }
-            wallet.text = $"Coins {farm.Wallet.Coins:N0}";
+            wallet.text = Translate($"Coins {farm.Wallet.Coins:N0}", $"Monedas {farm.Wallet.Coins:N0}");
             foreach (var entry in saleButtons)
             {
                 int price = (farm.Market.NextSalePrices ?? farm.Market.SellPrices).Count(entry.Key);
@@ -1188,30 +1234,31 @@ namespace FarmLand.Empire.Prototype
         private string FarmHint(double remaining)
         {
             if (NeedsStarterParcel && !busy && pending == null)
-                return "Use your starter voucher to buy your first plot.";
+                return Translate("Use your starter voucher to buy your first plot.", "Usa tu vale inicial para comprar tu primera parcela.");
             if (busy || reloadRequired || pending != null || NeedsStarterParcel || farm?.Expansion == null)
                 return string.Empty;
             if (farm.Expansion.Owned)
             {
                 FarmPlot selected = SelectedPlot;
                 if (selected?.Condition?.PestActive == true && RemainingSeconds(selected) > 0)
-                    return "Treat pests before maturity to improve crop health.";
+                    return Translate("Treat pests before maturity to improve crop health.", "Trata las plagas antes de que el cultivo madure.");
                 if (selected != null && string.IsNullOrEmpty(selected.QueuedCrop) && farm.FieldQueueEnabled)
-                    return "Choose a different crop for the queue. Rotating crops helps restore nutrients.";
+                    return Translate("Choose a different crop for the queue. Rotating crops helps restore nutrients.", "Pon un cultivo distinto en la cola. La rotación ayuda a recuperar nutrientes.");
                 if (farm.Tractor?.Owned == false && (farm.Wallet?.Coins ?? 0) >= farm.Tractor.Price)
-                    return "Buy a tractor to shorten future growth cycles on both fields.";
+                    return Translate("Buy a tractor to shorten future growth cycles on both fields.", "Compra un tractor para reducir el tiempo de crecimiento en ambos campos.");
                 return string.Empty;
             }
             if (farm.Wallet != null && farm.Wallet.Coins >= farm.Expansion.Price)
-                return "Buy the expansion to unlock a second plot.";
+                return Translate("Buy the expansion to unlock a second plot.", "Compra la ampliación para desbloquear una segunda parcela.");
             if (farm.Plot != null && remaining <= 0)
-                return "Harvest the crop to add it to your inventory.";
+                return Translate("Harvest the crop to add it to your inventory.", "Cosecha el cultivo para añadirlo a tu inventario.");
 
             int coinsNeeded = farm.Expansion.Price - (farm.Wallet?.Coins ?? 0);
             if (farm.Inventory.Wheat > 0 || farm.Inventory.Count("corn") > 0 || farm.Inventory.Count("rice") > 0)
-                return $"Sell crops in the market. You need {coinsNeeded} more coins for the expansion.";
-            if (farm.Plot == null) return "Plant and water rice to earn enough for the expansion from one harvest.";
-            return "Your crop keeps growing while you're away.";
+                return Translate($"Sell crops in the market. You need {coinsNeeded} more coins for the expansion.",
+                    $"Vende tus cultivos en el mercado. Te faltan {coinsNeeded} monedas para la ampliación.");
+            if (farm.Plot == null) return Translate("Plant and water rice to earn enough for the expansion from one harvest.", "Siembra y riega arroz para poder pagar la ampliación con una cosecha.");
+            return Translate("Your crop keeps growing while you're away.", "Tu cultivo sigue creciendo mientras no estás.");
         }
 
         private void BuyParcel()
