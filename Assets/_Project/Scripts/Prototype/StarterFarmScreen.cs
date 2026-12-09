@@ -281,6 +281,8 @@ namespace FarmLand.Empire.Prototype
                 foreach (Action updateLabel in localizedLabels) updateLabel();
                 displayedPriceHistory = null;
                 warehouseState = null;
+                displayedProgression = null;
+                if (displayedLeaderboard != null) DisplayLeaderboard(displayedLeaderboard);
                 if (session != null) Render();
             });
             panel.Add(language);
@@ -1035,40 +1037,67 @@ namespace FarmLand.Empire.Prototype
             string xp = progression.NextLevelAt.HasValue
                 ? $"{progression.XP:N0}/{progression.NextLevelAt.Value:N0} XP"
                 : $"{progression.XP:N0} XP";
-            progressionRank.text = $"Level {progression.Level} · {progression.Title} · {xp}";
-            if (progression.Prestige > 0) progressionRank.text += $" · Prestige {progression.Prestige}";
+            progressionRank.text = Translate($"Level {progression.Level} · {progression.Title} · {xp}", $"Nivel {progression.Level} · {ProgressionTitle(progression)} · {xp}");
+            if (progression.Prestige > 0) progressionRank.text += Translate($" · Prestige {progression.Prestige}", $" · Prestigio {progression.Prestige}");
             claimSeason.style.display = progression.Season != null ? DisplayStyle.Flex : DisplayStyle.None;
             claimPrestige.style.display = progression.PrestigeAt > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            claimPrestige.text = progression.CanPrestige ? "Claim prestige" : $"Next prestige at {progression.PrestigeAt:N0} XP";
+            claimPrestige.text = progression.CanPrestige ? Translate("Claim prestige", "Obtener prestigio") : Translate($"Next prestige at {progression.PrestigeAt:N0} XP", $"Siguiente prestigio con {progression.PrestigeAt:N0} XP");
             var details = new List<string>();
             foreach (FarmUnlock unlock in progression.Unlocks ?? Array.Empty<FarmUnlock>())
-                if (!unlock.Unlocked) details.Add($"Level {unlock.Level} · {unlock.Name}");
+                if (!unlock.Unlocked) details.Add(Translate($"Level {unlock.Level} · {unlock.Name}", $"Nivel {unlock.Level} · {ProgressionUnlockName(unlock)}"));
             AddProgressionGoals(details, progression.Achievements);
             if (progression.Daily != null)
             {
-                details.Add($"Daily quests reset {progression.Daily.End} UTC");
+                details.Add(Translate($"Daily quests reset {progression.Daily.End} UTC", $"Las misiones diarias se reinician el {progression.Daily.End} UTC"));
                 AddProgressionGoals(details, progression.Daily.Goals);
             }
             if (progression.Weekly != null)
             {
-                details.Add($"Weekly quests reset {progression.Weekly.End} UTC");
+                details.Add(Translate($"Weekly quests reset {progression.Weekly.End} UTC", $"Las misiones semanales se reinician el {progression.Weekly.End} UTC"));
                 AddProgressionGoals(details, progression.Weekly.Goals);
             }
             FarmSeason season = progression.Season;
             if (season != null)
             {
-                details.Add($"Season ends {season.End} UTC");
+                details.Add(Translate($"Season ends {season.End} UTC", $"La temporada termina el {season.End} UTC"));
                 AddProgressionGoals(details, season.Goals);
-                claimSeason.text = season.Claimed ? "Season reward claimed" : $"Claim season reward · {season.Reward} coins";
+                claimSeason.text = season.Claimed ? Translate("Season reward claimed", "Recompensa de temporada recogida") : Translate($"Claim season reward · {season.Reward} coins", $"Recoger recompensa de temporada · {season.Reward} monedas");
             }
             progressionDetails.text = string.Join("\n", details);
         }
 
-        private static void AddProgressionGoals(List<string> details, FarmAchievement[] goals)
+        private void AddProgressionGoals(List<string> details, FarmAchievement[] goals)
         {
             foreach (FarmAchievement goal in goals ?? Array.Empty<FarmAchievement>())
-                details.Add($"{goal.Name} · {(goal.Completed ? "Complete" : $"{goal.Progress}/{goal.Target}")}");
+                details.Add($"{ProgressionGoalName(goal)} · {(goal.Completed ? Translate("Complete", "Completada") : $"{goal.Progress}/{goal.Target}")}");
         }
+
+        private string ProgressionTitle(FarmProgression progression) => spanish ? progression.Level switch
+        {
+            1 => "Principiante", 2 => "Ganadero", 3 => "Emprendedor agrícola", 4 => "Empresario agrícola",
+            5 => "Agricultor industrial", 6 => "Fundador de aldeas", 7 => "Alcalde", 8 => "Constructor de ciudades",
+            9 => "Empresario regional", 10 => "Imperio agrícola", _ => progression.Title
+        } : progression.Title;
+
+        private string ProgressionUnlockName(FarmUnlock unlock) => spanish ? unlock.Key switch
+        {
+            "livestock" => "Ganado y cría", "farm_tools" => "Tractor, riego y cultivos avanzados",
+            "farm_business" => "Lácteos y venta mayorista", "industry" => "Fábricas avanzadas",
+            "village" => "Construcción del asentamiento", "town" => "Servicios del pueblo",
+            "city" => "Infraestructura y distritos urbanos", "export" => "Contratos de exportación", _ => unlock.Name
+        } : unlock.Name;
+
+        private string ProgressionGoalName(FarmAchievement goal) => spanish ? goal.Key switch
+        {
+            "first_harvest" => "Primera cosecha", "field_work" => "Trabajo de campo",
+            "animal_keeper" => "Cuidado de animales", "production_line" => "Línea de producción",
+            "growing_town" => "Pueblo en crecimiento", "trusted_supplier" => "Proveedor de confianza",
+            "land_explorer" => "Exploración de terrenos", "farm_steward" => "Cuidado de la granja",
+            "daily_harvest" or "weekly_harvest" or "season_harvest" => "Cosecha cultivos",
+            "weekly_care" or "season_care" => "Recoge productos de animales o crías",
+            "weekly_production" or "season_production" => "Recoge lotes de producción",
+            _ => goal.Name
+        } : goal.Name;
 
         private bool HasProgressionUnlock(string key)
         {
@@ -1076,13 +1105,15 @@ namespace FarmLand.Empire.Prototype
             return unlocks == null || Array.Find(unlocks, entry => entry.Key == key)?.Unlocked != false;
         }
 
-        private static void RenderQuestClaim(Button button, string period, FarmSeason quest, bool canAct)
+        private void RenderQuestClaim(Button button, string period, FarmSeason quest, bool canAct)
         {
             button.style.display = quest?.Reward > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             button.SetEnabled(canAct && quest?.CanClaim == true);
-            if (quest != null)
-                button.text = quest.Claimed ? $"{char.ToUpperInvariant(period[0])}{period.Substring(1)} reward claimed"
-                    : $"Claim {period} quest reward · {quest.Reward} coins";
+            if (quest == null) return;
+            string spanishPeriod = period == "weekly" ? "semanal" : "diaria";
+            button.text = quest.Claimed
+                ? Translate($"{char.ToUpperInvariant(period[0])}{period.Substring(1)} reward claimed", $"Recompensa de misión {spanishPeriod} recogida")
+                : Translate($"Claim {period} quest reward · {quest.Reward} coins", $"Recoger recompensa de misión {spanishPeriod} · {quest.Reward} monedas");
         }
 
         private void ClaimRecurringQuest(bool weekly)

@@ -231,6 +231,7 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FarmAchievement
     {
+        [JsonProperty("key")] public string Key { get; private set; }
         [JsonProperty("name")] public string Name { get; private set; }
         [JsonProperty("progress")] public int Progress { get; private set; }
         [JsonProperty("target")] public int Target { get; private set; }
