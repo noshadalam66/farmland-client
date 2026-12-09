@@ -19,6 +19,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildWorldParcelPanel()
         {
             worldParcelsPanel = new Foldout { text = "World land parcels", value = false };
+            BindLabel(value => worldParcelsPanel.text = value, "World land parcels", "Parcelas del mundo");
             worldParcelsPanel.style.display = DisplayStyle.None;
             worldParcelsPanel.Add(new Button(() => StartCoroutine(LoadWorldParcels())) { text = "Refresh land parcels" });
             worldParcelsStatus = new Label { style = { whiteSpace = WhiteSpace.Normal } };

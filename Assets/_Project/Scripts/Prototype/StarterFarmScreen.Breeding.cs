@@ -17,6 +17,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildBreedingPanel()
         {
             breedingPanel = new Foldout { text = "Breeding", value = false };
+            BindLabel(value => breedingPanel.text = value, "Breeding", "Cría");
             livestockPanel.Add(breedingPanel);
             firstParent = new DropdownField { label = "First parent" };
             secondParent = new DropdownField { label = "Second parent" };

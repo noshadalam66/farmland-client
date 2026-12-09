@@ -20,6 +20,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildTownOrdersPanel()
         {
             townOrdersPanel = new Foldout { text = "Daily trade contracts", value = false };
+            BindLabel(value => townOrdersPanel.text = value, "Daily trade contracts", "Contratos comerciales diarios");
             townOrdersDate = new Label();
             townOrderRows = new VisualElement();
             townOrdersPanel.Add(townOrdersDate);

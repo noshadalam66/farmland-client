@@ -18,6 +18,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildIndustryPanel()
         {
             industryPanel = new Foldout { text = "Factories", value = false };
+            BindLabel(value => industryPanel.text = value, "Factories", "Fábricas");
             controls.Add(industryPanel);
             displayedIndustry = null;
             openFactories.Clear();

@@ -15,6 +15,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildMillPanel()
         {
             millPanel = new Foldout { text = "Grain mill", value = false };
+            BindLabel(value => millPanel.text = value, "Grain mill", "Molino de grano");
             controls.Add(millPanel);
             millSummary = new Label();
             millPanel.Add(millSummary);
@@ -33,15 +34,15 @@ namespace FarmLand.Empire.Prototype
 
             bool canAct = !busy && !reloadRequired && pending == null;
             double remaining = MillSecondsRemaining(mill);
-            string batch = !mill.Owned ? "Mill available to buy"
-                : !mill.ReadyAt.HasValue ? "No batch running"
-                : remaining > 0 ? $"Batch ready in {Math.Ceiling(remaining)}s" : "Flour ready";
-            millSummary.text = $"Flour: {farm.Inventory.Flour} · {batch}";
-            millAction.text = !mill.Owned ? $"Buy mill · {mill.Price} coins"
-                : mill.ReadyAt.HasValue ? "Collect flour" : $"Mill wheat · {mill.WheatPerBatch} wheat";
+            string batch = !mill.Owned ? Translate("Mill available to buy", "Molino disponible para comprar")
+                : !mill.ReadyAt.HasValue ? Translate("No batch running", "No hay lotes en producción")
+                : remaining > 0 ? Translate($"Batch ready in {Math.Ceiling(remaining)}s", $"Lote listo en {Math.Ceiling(remaining)} s") : Translate("Flour ready", "Harina lista");
+            millSummary.text = Translate($"Flour: {farm.Inventory.Flour} · {batch}", $"Harina: {farm.Inventory.Flour} · {batch}");
+            millAction.text = !mill.Owned ? Translate($"Buy mill · {mill.Price} coins", $"Comprar molino · {mill.Price} monedas")
+                : mill.ReadyAt.HasValue ? Translate("Collect flour", "Recoger harina") : Translate($"Mill wheat · {mill.WheatPerBatch} wheat", $"Moler trigo · {mill.WheatPerBatch} unidades");
             millAction.SetEnabled(canAct && CanUseMill(mill));
 
-            sellFlour.text = $"Sell flour · {mill.FlourPrice} coins";
+            sellFlour.text = Translate($"Sell flour · {mill.FlourPrice} coins", $"Vender harina · {mill.FlourPrice} monedas");
             sellFlour.SetEnabled(canAct && mill.FlourPrice > 0 && farm.Inventory.Flour > 0);
         }
 

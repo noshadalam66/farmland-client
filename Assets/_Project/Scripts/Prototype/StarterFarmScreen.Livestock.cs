@@ -34,6 +34,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildLivestockPanel()
         {
             livestockPanel = new Foldout { text = "Livestock", value = false };
+            BindLabel(value => livestockPanel.text = value, "Livestock", "Ganado");
             controls.Add(livestockPanel);
             livestockSummary = new Label();
             livestockPanel.Add(livestockSummary);
@@ -67,6 +68,7 @@ namespace FarmLand.Empire.Prototype
             livestockPanel.Add(animalList);
             BuildBreedingPanel();
             pedigreePanel = new Foldout { text = "Family tree", value = false };
+            BindLabel(value => pedigreePanel.text = value, "Family tree", "Árbol genealógico");
             livestockPanel.Add(pedigreePanel);
             pedigreeAnimal = new DropdownField("Animal");
             pedigreeAnimal.RegisterValueChangedCallback(_ => RenderPedigree());

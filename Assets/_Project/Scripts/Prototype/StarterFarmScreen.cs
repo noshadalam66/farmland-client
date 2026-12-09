@@ -352,6 +352,7 @@ namespace FarmLand.Empire.Prototype
             inventorySummary = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             controls.Add(inventorySummary);
             warehouse = new Foldout { text = "Inventory", value = false };
+            BindLabel(value => warehouse.text = value, "Inventory", "Inventario");
             warehouseStock = new VisualElement();
             warehouse.Add(warehouseStock);
             controls.Add(warehouse);
@@ -401,11 +402,13 @@ namespace FarmLand.Empire.Prototype
             controls.Add(marketPanel);
 
             financePanel = new Foldout { text = "Farm finances", value = false };
+            BindLabel(value => financePanel.text = value, "Farm finances", "Finanzas de la granja");
             financeDetails = new Label();
             financeDetails.style.whiteSpace = WhiteSpace.Normal;
             financePanel.Add(financeDetails);
             marketPanel.Add(financePanel);
             priceHistoryPanel = new Foldout { text = "Seven-day crop sale history", value = false };
+            BindLabel(value => priceHistoryPanel.text = value, "Seven-day crop sale history", "Historial de ventas de los últimos siete días");
             priceHistoryCrop = new DropdownField("Crop", new List<string>(Array.ConvertAll(FarmInventory.CropCodes, CropLabel)), 0);
             priceHistoryDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             priceHistoryCrop.RegisterValueChangedCallback(_ => RenderPriceHistory(farm?.Market?.History));
@@ -440,6 +443,7 @@ namespace FarmLand.Empire.Prototype
             controls.Add(showFarmGuide);
             BuildLivestockPanel();
             progressionPanel = new Foldout { text = "Farm progression", value = false };
+            BindLabel(value => progressionPanel.text = value, "Farm progression", "Progreso de la granja");
             progressionRank = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             progressionDetails = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             progressionPanel.Add(progressionRank);
