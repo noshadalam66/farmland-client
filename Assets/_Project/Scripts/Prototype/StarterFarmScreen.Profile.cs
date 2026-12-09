@@ -8,6 +8,7 @@ namespace FarmLand.Empire.Prototype
     {
         private Foldout profilePanel;
         private Foldout privacyPanel;
+        private Toggle confirmAccountDeletion;
         private TextField profileDisplayName;
         private TextField profileFarmName;
         private Label profileStatus;
@@ -17,15 +18,18 @@ namespace FarmLand.Empire.Prototype
         private void BuildProfilePanel()
         {
             var panel = profilePanel = new Foldout { text = "Player profile", value = false };
+            BindLabel(value => panel.text = value, "Player profile", "Perfil del jugador");
             profileDisplayName = new TextField("Display name") { maxLength = 32 };
             profileFarmName = new TextField("Farm name") { maxLength = 48 };
-            saveProfile = new Button(() => StartCoroutine(LoadOrSaveProfile(true))) { text = "Save profile" };
+            BindLabel(value => profileDisplayName.label = value, "Display name", "Nombre público");
+            BindLabel(value => profileFarmName.label = value, "Farm name", "Nombre de la granja");
+            saveProfile = LocalizedText(new Button(() => StartCoroutine(LoadOrSaveProfile(true))), "Save profile", "Guardar perfil");
             profileStatus = new Label();
             profileStatus.style.whiteSpace = WhiteSpace.Normal;
             panel.Add(profileDisplayName);
             panel.Add(profileFarmName);
             panel.Add(saveProfile);
-            panel.Add(new Button(() => StartCoroutine(LoadOrSaveProfile(false))) { text = "Reload profile" });
+            panel.Add(LocalizedText(new Button(() => StartCoroutine(LoadOrSaveProfile(false))), "Reload profile", "Recargar perfil"));
             panel.Add(profileStatus);
             panel.RegisterValueChangedCallback(change =>
             {
@@ -34,21 +38,36 @@ namespace FarmLand.Empire.Prototype
             });
             controls.Add(panel);
             var privacy = privacyPanel = new Foldout { text = "Account and privacy", value = false };
-            privacy.Add(new Label("Deleting your account removes your profile, farm progress, and generated world.")
-                { style = { whiteSpace = WhiteSpace.Normal } });
-            privacy.Add(new Label("Sign in again before deleting if you have been signed in for more than five minutes.")
-                { style = { whiteSpace = WhiteSpace.Normal } });
-            privacy.Add(new Button(() => StartCoroutine(DeletePlayerAccount())) { text = "Permanently delete account" });
+            BindLabel(value => privacy.text = value, "Account and privacy", "Cuenta y privacidad");
+            privacy.Add(LocalizedText(new Label { style = { whiteSpace = WhiteSpace.Normal } },
+                "Deleting your account removes your profile, farm progress, and generated world.",
+                "Al eliminar tu cuenta se borrarán tu perfil, el progreso de tu granja y el mundo generado."));
+            privacy.Add(LocalizedText(new Label { style = { whiteSpace = WhiteSpace.Normal } },
+                "Sign in again before deleting if you have been signed in for more than five minutes.",
+                "Si han pasado más de cinco minutos desde que iniciaste sesión, vuelve a iniciar sesión."));
+            confirmAccountDeletion = new Toggle();
+            BindLabel(value => confirmAccountDeletion.text = value, "Confirm permanent deletion", "Confirmar eliminación permanente");
+            privacy.Add(confirmAccountDeletion);
+            var delete = LocalizedText(new Button(() => StartCoroutine(DeletePlayerAccount())),
+                "Permanently delete account", "Eliminar la cuenta permanentemente");
+            delete.SetEnabled(false);
+            confirmAccountDeletion.RegisterValueChangedCallback(change => delete.SetEnabled(change.newValue));
+            privacy.RegisterValueChangedCallback(change =>
+            {
+                if (change.target == privacy && !change.newValue) confirmAccountDeletion.value = false;
+            });
+            privacy.Add(delete);
             controls.Add(privacy);
             DisplayProfile(null);
         }
 
         private IEnumerator DeletePlayerAccount()
         {
-            if (busy || pending != null || session?.SignedIn != true) yield break;
+            if (busy || pending != null || session?.SignedIn != true || !confirmAccountDeletion.value) yield break;
+            confirmAccountDeletion.value = false;
             busy = true;
             Render();
-            status.text = "Deleting your account…";
+            status.text = Translate("Deleting your account…", "Eliminando tu cuenta…");
             try
             {
                 long code = 0;
@@ -57,10 +76,10 @@ namespace FarmLand.Empire.Prototype
                 if (code == 204) SignOut();
                 status.text = code switch
                 {
-                    204 => "Your account was deleted.",
-                    403 => "Sign out and sign in again to confirm account deletion.",
-                    409 => "Wait for terrain generation to finish before deleting your account.",
-                    _ => "Deletion could not be confirmed. Try again."
+                    204 => Translate("Your account was deleted.", "Se eliminó tu cuenta."),
+                    403 => Translate("Sign out and sign in again to confirm account deletion.", "Cierra sesión y vuelve a iniciarla para confirmar la eliminación."),
+                    409 => Translate("Wait for terrain generation to finish before deleting your account.", "Espera a que termine la generación del terreno antes de eliminar tu cuenta."),
+                    _ => Translate("Deletion could not be confirmed. Try again.", "No se pudo confirmar la eliminación. Inténtalo de nuevo.")
                 };
             }
             finally
@@ -111,6 +130,7 @@ namespace FarmLand.Empire.Prototype
         private void DisplayProfile(FarmPlayerProfile profile)
         {
             playerProfile = profile;
+            if (profile == null && confirmAccountDeletion != null) confirmAccountDeletion.value = false;
             if (profileDisplayName == null) return;
             profileDisplayName.SetValueWithoutNotify(profile?.DisplayName ?? string.Empty);
             profileFarmName.SetValueWithoutNotify(profile?.FarmName ?? string.Empty);
