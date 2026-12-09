@@ -48,14 +48,14 @@ namespace FarmLand.Empire.Prototype
             Render();
             try
             {
-                worldParcelsStatus.text = "Loading parcels…";
+                worldParcelsStatus.text = Translate("Loading parcels…", "Cargando parcelas…");
                 worldParcelRows.Clear();
                 worldParcelDetails.Clear();
                 long statusCode = 0;
                 byte[] contents = null;
                 yield return WorldRequest("/v1/world/parcels", null,
                     (code, data) => { statusCode = code; contents = data; });
-                worldParcelsStatus.text = "Land parcels are unavailable.";
+                worldParcelsStatus.text = Translate("Land parcels are unavailable.", "Las parcelas no están disponibles.");
                 if (statusCode != 200 || contents == null) yield break;
                 try
                 {
@@ -73,9 +73,9 @@ namespace FarmLand.Empire.Prototype
 
         private void ShowWorldParcels(JArray parcels)
         {
-            worldParcelsStatus.text = parcels.Count == 0 ? "This saved world predates land parcels."
-                : farm?.Expansion?.Owned == true ? "Buy available parcels to expand your territory."
-                : "Buy the farm expansion to unlock world parcels.";
+            worldParcelsStatus.text = parcels.Count == 0 ? Translate("This saved world predates land parcels.", "Este mundo se guardó antes de que existieran las parcelas.")
+                : farm?.Expansion?.Owned == true ? Translate("Buy available parcels to expand your territory.", "Compra parcelas disponibles para ampliar tu territorio.")
+                : Translate("Buy the farm expansion to unlock world parcels.", "Compra la ampliación de la granja para desbloquear parcelas.");
             for (int y = 0; y < 4; y++)
             {
                 var row = new VisualElement { style = { flexDirection = FlexDirection.Row } };
@@ -84,8 +84,8 @@ namespace FarmLand.Empire.Prototype
                     string code = $"{x}-{y}";
                     JObject parcel = parcels.OfType<JObject>().FirstOrDefault(entry => entry.Value<string>("code") == code);
                     if (parcel == null) continue;
-                    string state = parcel.Value<bool>("owned") ? "Owned" : parcel.Value<bool>("reserved") ? "Farm"
-                        : ParcelAvailable(parcel) ? "For sale" : parcel.Value<bool>("eligible") ? "Out of reach" : "Closed";
+                    string state = parcel.Value<bool>("owned") ? Translate("Owned", "En propiedad") : parcel.Value<bool>("reserved") ? Translate("Farm", "Granja")
+                        : ParcelAvailable(parcel) ? Translate("For sale", "En venta") : parcel.Value<bool>("eligible") ? Translate("Out of reach", "Fuera de alcance") : Translate("Closed", "Cerrada");
                     var button = new Button(() => ShowParcelDetails(parcel))
                     {
                         text = $"{code}\n{state}", style = { flexGrow = 1, flexBasis = 0, minHeight = 40 },
@@ -105,27 +105,27 @@ namespace FarmLand.Empire.Prototype
             bool reserved = parcel.Value<bool>("reserved");
             bool available = ParcelAvailable(parcel);
             int price = parcel.Value<int>("price");
-            string details = owned ? "Owned" : reserved ? "Reserved for the starter farm"
-                : available ? $"{price} coins" : eligible ? "Expand from your farm or owned land to reach this parcel"
-                : "Terrain unsuitable or not verified";
+            string details = owned ? Translate("Owned", "En propiedad") : reserved ? Translate("Reserved for the starter farm", "Reservada para la granja inicial")
+                : available ? Translate($"{price} coins", $"{price} monedas") : eligible ? Translate("Expand from your farm or owned land to reach this parcel", "Amplía tu granja o tus terrenos para llegar a esta parcela")
+                : Translate("Terrain unsuitable or not verified", "Terreno no apto o sin verificar");
             var overview = TerrainPackage.ReadOverview(parcel["overview"] as JObject);
             if (overview != null) details += "\n" + FormatTerrainOverview(overview);
             JToken road = parcel["nearestRoadMeters"];
             if (road != null)
-                details += road.Type == JTokenType.Null ? "\nNo mapped road within 1 km"
+                details += road.Type == JTokenType.Null ? Translate("\nNo mapped road within 1 km", "\nNo hay carreteras cartografiadas en un radio de 1 km")
                     : $"\nNearest mapped road from center: {road.Value<double>():0.#} m";
             JToken water = parcel["nearestWaterSampleMeters"];
             if (water != null)
-                details += water.Type == JTokenType.Null ? "\nNo water samples inside this world"
+                details += water.Type == JTokenType.Null ? Translate("\nNo water samples inside this world", "\nNo hay muestras de agua en este mundo")
                     : $"\nNearest water sample from center: {water.Value<double>():0.#} m";
             JToken soil = parcel["soil"];
             if (soil is JObject mappedSoil && mappedSoil["mapUnitName"]?.Type == JTokenType.String)
                 details += $"\nMapped soil at parcel center: {mappedSoil.Value<string>("mapUnitName")} · {mappedSoil.Value<string>("mapUnitId")}";
             else if (soil?.Type == JTokenType.Null)
-                details += "\nNo unambiguous soil map unit at the parcel center";
-            worldParcelDetails.Add(new Label($"Parcel {code} · {details}") { style = { whiteSpace = WhiteSpace.Normal } });
+                details += Translate("\nNo unambiguous soil map unit at the parcel center", "\nNo hay una unidad de suelo identificada en el centro de la parcela");
+            worldParcelDetails.Add(new Label(Translate($"Parcel {code} · {details}", $"Parcela {code} · {details}")) { style = { whiteSpace = WhiteSpace.Normal } });
             if (available && !owned && farm?.Expansion?.Owned == true)
-                worldParcelDetails.Add(new Button(() => StartCoroutine(PurchaseWorldParcel(code, price))) { text = $"Buy parcel {code}" });
+                worldParcelDetails.Add(new Button(() => StartCoroutine(PurchaseWorldParcel(code, price))) { text = Translate($"Buy parcel {code}", $"Comprar parcela {code}") });
         }
 
         private static bool ParcelAvailable(JObject parcel) =>
@@ -137,7 +137,7 @@ namespace FarmLand.Empire.Prototype
                 farm.Expansion?.Owned != true) yield break;
             if (farm.Wallet.Coins < price)
             {
-                worldParcelsStatus.text = "Earn more coins to buy this parcel.";
+                worldParcelsStatus.text = Translate("Earn more coins to buy this parcel.", "Gana más monedas para comprar esta parcela.");
                 yield break;
             }
 

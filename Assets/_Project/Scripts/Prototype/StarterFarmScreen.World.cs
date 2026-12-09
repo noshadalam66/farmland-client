@@ -657,21 +657,21 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
-        private static string FormatTerrainOverview(TerrainPackage.TerrainOverview overview)
+        private string FormatTerrainOverview(TerrainPackage.TerrainOverview overview)
         {
             if (overview == null) return string.Empty;
 
             var details = new List<string>
             {
-                $"Elevation range {overview.MinElevation:0.#}–{overview.MaxElevation:0.#} m",
+                Translate($"Elevation range {overview.MinElevation:0.#}–{overview.MaxElevation:0.#} m", $"Rango de elevación {overview.MinElevation:0.#}–{overview.MaxElevation:0.#} m"),
             };
             if (overview.SteepLandPercent.HasValue)
             {
-                string slopeLabel = overview.WaterPercent.HasValue ? "Steep land" : "Steep terrain";
-                details.Add($"{slopeLabel} {overview.SteepLandPercent.Value:0.#}% (15% grade or higher)");
+                string slopeLabel = overview.WaterPercent.HasValue ? Translate("Steep land", "Tierra con pendiente") : Translate("Steep terrain", "Terreno con pendiente");
+                details.Add(Translate($"{slopeLabel} {overview.SteepLandPercent.Value:0.#}% (15% grade or higher)", $"{slopeLabel} {overview.SteepLandPercent.Value:0.#}% (pendiente del 15% o más)"));
             }
             if (overview.WaterPercent.HasValue)
-                details.Add($"Estimated water coverage {overview.WaterPercent.Value:0.#}%");
+                details.Add(Translate($"Estimated water coverage {overview.WaterPercent.Value:0.#}%", $"Cobertura estimada de agua {overview.WaterPercent.Value:0.#}%"));
             return string.Join("\n", details);
         }
 

@@ -46,7 +46,7 @@ namespace FarmLand.Empire.Prototype
             livestockPanel.Add(sellWool);
             sellMeat = new Button(() => SellAnimalProduct("meat"));
             buildMeatProcessor = new Button(BuildMeatProcessor);
-            cancelProcessing = new Button(() => pendingProcessing = null) { text = "Cancel processing" };
+            cancelProcessing = new Button(() => pendingProcessing = null) { text = Translate("Cancel processing", "Cancelar procesamiento") };
             livestockPanel.Add(sellMeat);
             livestockPanel.Add(buildMeatProcessor);
             livestockPanel.Add(cancelProcessing);
@@ -101,7 +101,7 @@ namespace FarmLand.Empire.Prototype
                 ? DisplayStyle.Flex : DisplayStyle.None;
             if (processor != null)
             {
-                buildMeatProcessor.text = $"Build meat processor · {processor.Price} coins";
+                buildMeatProcessor.text = Translate($"Build meat processor · {processor.Price} coins", $"Construir planta de carne · {processor.Price} monedas");
                 buildMeatProcessor.SetEnabled(canAct && farm.Wallet.Coins >= processor.Price);
             }
             cancelProcessing.style.display = pendingProcessing.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
@@ -112,9 +112,9 @@ namespace FarmLand.Empire.Prototype
                 int price = livestock.Prices.TryGetValue(entry.Key, out int cost) ? cost : 0;
                 bool unlocked = CanHouseAnimal(entry.Key);
                 entry.Value.style.display = price > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-                entry.Value.text = $"Buy {SpeciesLabel(entry.Key)} · {price} coins";
+                entry.Value.text = Translate($"Buy {SpeciesLabel(entry.Key)} · {price} coins", $"Comprar {SpeciesLabel(entry.Key)} · {price} monedas");
                 int free = AvailableHousing(livestock, entry.Key);
-                if (!unlocked) entry.Value.text += " · requires expansion";
+                if (!unlocked) entry.Value.text += Translate(" · requires expansion", " · requiere ampliación");
                 else if (livestock.Housing != null && livestock.Housing.TryGetValue(entry.Key, out AnimalHousing shelter))
                     entry.Value.text += $" · {shelter.Name} ({free} free)";
                 entry.Value.SetEnabled(canAct && HasProgressionUnlock("livestock") && unlocked && free > 0 && price > 0 && farm.Wallet.Coins >= price &&
@@ -130,23 +130,23 @@ namespace FarmLand.Empire.Prototype
                 double remaining = fed ? (row.Animal.ProductReadyAt.Value - farm.ServerTime).TotalSeconds - elapsed : 0;
                 double maturity = AnimalMaturityRemaining(row.Animal, elapsed);
                 row.Status.text = !canProduce ? string.Empty : !fed
-                    ? (maturity > 0 ? $"Matures in {Math.Ceiling(maturity)}s" : "Needs feed")
-                    : remaining > 0 ? $"Ready in {Math.Ceiling(remaining)}s" : "Ready to collect";
+                    ? (maturity > 0 ? Translate($"Matures in {Math.Ceiling(maturity)}s", $"Madura en {Math.Ceiling(maturity)} s") : Translate("Needs feed", "Necesita alimento"))
+                    : remaining > 0 ? Translate($"Ready in {Math.Ceiling(remaining)}s", $"Listo en {Math.Ceiling(remaining)} s") : Translate("Ready to collect", "Listo para recoger");
                 int health = row.Animal.Health ?? 80;
-                if (row.Animal.Health.HasValue) row.Status.text += $" · Health {health}%";
+                if (row.Animal.Health.HasValue) row.Status.text += Translate($" · Health {health}%", $" · Salud {health}%");
                 row.Treat.style.display = livestock.TreatmentPrice > 0 && health < 80
                     ? DisplayStyle.Flex : DisplayStyle.None;
-                row.Treat.text = $"Vet treatment · {livestock.TreatmentPrice} coins";
+                row.Treat.text = Translate($"Vet treatment · {livestock.TreatmentPrice} coins", $"Tratamiento veterinario · {livestock.TreatmentPrice} monedas");
                 row.Treat.SetEnabled(canAct && farm.Wallet.Coins >= livestock.TreatmentPrice);
-                if (fed && row.Animal.AutomatedCycle) row.Status.text += " · Auto-collect";
-                if (fed && row.Animal.Watered) row.Status.text += " · Watered";
+                if (fed && row.Animal.AutomatedCycle) row.Status.text += Translate(" · Auto-collect", " · Recogida automática");
+                if (fed && row.Animal.Watered) row.Status.text += Translate(" · Watered", " · Con agua");
                 row.Water.style.display = canProduce && fed && remaining > 0 && !row.Animal.Watered
                     ? DisplayStyle.Flex : DisplayStyle.None;
                 row.Water.SetEnabled(canAct);
                 row.Action.style.display = canProduce ? DisplayStyle.Flex : DisplayStyle.None;
                 int feedCost = AnimalFeedCost(row.Animal.Species);
                 int bonus = (row.Animal.Watered && health >= 50 ? 1 : 0) + ((row.Animal.Traits?.Yield ?? 0) >= 3 ? 1 : 0);
-                row.Action.text = fed ? $"Collect {feedCost + bonus}" : $"Feed · {feedCost} wheat";
+                row.Action.text = fed ? Translate($"Collect {feedCost + bonus}", $"Recoger {feedCost + bonus}") : Translate($"Feed · {feedCost} wheat", $"Alimentar · {feedCost} de trigo");
                 row.Action.SetEnabled(canAct && (fed ? remaining <= 0 : maturity <= 0 && farm.Inventory.Wheat >= feedCost));
                 bool canProcess = CanProcessAnimal(livestock, row.Animal);
                 row.Process.style.display = canProcess ? DisplayStyle.Flex : DisplayStyle.None;
@@ -154,7 +154,7 @@ namespace FarmLand.Empire.Prototype
                 {
                     int units = processor.Yields[row.Animal.Species];
                     row.Process.text = pendingProcessing == row.Animal.AnimalId
-                        ? $"Confirm removal from herd · {units} meat" : $"Process animal · {units} meat";
+                        ? Translate($"Confirm removal from herd · {units} meat", $"Confirmar retirada del rebaño · {units} de carne") : Translate($"Process animal · {units} meat", $"Procesar animal · {units} de carne");
                     row.Process.SetEnabled(canAct);
                 }
             }
@@ -194,7 +194,7 @@ namespace FarmLand.Empire.Prototype
                 animalList.Add(new Label(AnimalLabel(animal)));
                 var state = new Label();
                 var action = new Button(() => CareForAnimal(animal));
-                var water = new Button(() => WaterAnimal(animal)) { text = "Water" };
+                var water = new Button(() => WaterAnimal(animal)) { text = Translate("Water", "Dar agua") };
                 animalList.Add(state);
                 animalList.Add(action);
                 animalList.Add(water);
@@ -394,7 +394,7 @@ namespace FarmLand.Empire.Prototype
                 ? DisplayStyle.Flex : DisplayStyle.None;
             mixPoultryFeed.style.display = hatchery?.Owned == true ? DisplayStyle.Flex : DisplayStyle.None;
             if (hatchery == null) return;
-            buildHatchery.text = $"Build hatchery · {hatchery.Price} coins";
+            buildHatchery.text = Translate($"Build hatchery · {hatchery.Price} coins", $"Construir incubadora · {hatchery.Price} monedas");
             buildHatchery.SetEnabled(canAct && farm.Wallet.Coins >= hatchery.Price);
             if (HasManufacturedFeed())
                 mixPoultryFeed.text = $"Load 2 feed mill rations ({hatchery.Feed}/{hatchery.FeedLimit})";

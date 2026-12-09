@@ -282,6 +282,9 @@ namespace FarmLand.Empire.Prototype
                 displayedPriceHistory = null;
                 warehouseState = null;
                 displayedProgression = null;
+                displayedIndustry = null;
+                displayedTownBuildings = null;
+                displayedTownSites = null;
                 if (displayedLeaderboard != null) DisplayLeaderboard(displayedLeaderboard);
                 if (session != null) Render();
             });

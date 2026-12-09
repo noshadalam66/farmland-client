@@ -65,7 +65,7 @@ namespace FarmLand.Empire.Prototype
             industryTimers.Clear();
             int used = industry.Stock.Values.Sum();
             industryPanel.Add(new Label($"Factory storage {used}/{industry.StockLimit}"));
-            if (!industry.Unlocked) industryPanel.Add(new Label("Buy the farm expansion to unlock factories."));
+            if (!industry.Unlocked) industryPanel.Add(new Label(Translate("Buy the farm expansion to unlock factories.", "Compra la ampliación de la granja para desbloquear fábricas.")));
 
             if (industry.ServiceOffers != null)
                 foreach (var offer in industry.ServiceOffers)
@@ -108,17 +108,17 @@ namespace FarmLand.Empire.Prototype
                 int tier = condition?.Tier ?? 1;
                 int capacity = industry.QueueLimit + tier - 1;
                 bool needsMaintenance = condition != null && condition.Wear >= industry.WearLimit;
-                panel.Add(new Label($"Tier {tier} · Queue {queue.Length}/{capacity}"));
+                panel.Add(new Label(Translate($"Tier {tier} · Queue {queue.Length}/{capacity}", $"Nivel {tier} · Cola {queue.Length}/{capacity}")));
                 if (condition != null)
                 {
-                    panel.Add(new Label($"Wear {condition.Wear}/{industry.WearLimit}"));
+                    panel.Add(new Label(Translate($"Wear {condition.Wear}/{industry.WearLimit}", $"Desgaste {condition.Wear}/{industry.WearLimit}")));
                     if (tier == 2 && condition.Wear < 3)
-                        panel.Add(new Label("New batches yield one extra unit of their primary product."));
+                        panel.Add(new Label(Translate("New batches yield one extra unit of their primary product.", "Los lotes nuevos producen una unidad adicional del producto principal.")));
                     if (condition.Wear > 0)
-                        AddIndustryButton(panel, $"Service · {industry.MaintenancePrice} coins", "service_factory", factory,
+                        AddIndustryButton(panel, Translate($"Service · {industry.MaintenancePrice} coins", $"Mantenimiento · {industry.MaintenancePrice} monedas"), "service_factory", factory,
                             () => farm.Wallet.Coins >= industry.MaintenancePrice);
                     if (tier < 2)
-                        AddIndustryButton(panel, $"Upgrade · {industry.UpgradePrice} coins", "upgrade_factory", factory,
+                        AddIndustryButton(panel, Translate($"Upgrade · {industry.UpgradePrice} coins", $"Mejorar · {industry.UpgradePrice} monedas"), "upgrade_factory", factory,
                             () => farm.Wallet.Coins >= industry.UpgradePrice);
                 }
                 bool paused = queue.Any(batch => batch.PausedAt.HasValue);
@@ -127,15 +127,15 @@ namespace FarmLand.Empire.Prototype
                     var timer = new Label();
                     panel.Add(timer);
                     industryTimers.Add((timer, queue[0]));
-                    AddIndustryButton(panel, "Collect next batch", "collect_factory_batch", factory,
+                    AddIndustryButton(panel, Translate("Collect next batch", "Recoger el siguiente lote"), "collect_factory_batch", factory,
                         () => !queue[0].PausedAt.HasValue && (queue[0].ReadyAt - farm.ServerTime).TotalSeconds <= FarmElapsedSeconds);
                     if (industry.BoostPrice > 0)
                     {
                         string action = paused ? "resume_factory" : "pause_factory";
-                        AddIndustryButton(panel, paused ? "Resume production" : "Pause production", action, factory,
+                        AddIndustryButton(panel, paused ? Translate("Resume production", "Reanudar producción") : Translate("Pause production", "Pausar producción"), action, factory,
                             () => paused || queue.Any(batch => (batch.ReadyAt - farm.ServerTime).TotalSeconds > FarmElapsedSeconds));
                         if (!paused)
-                            AddIndustryButton(panel, $"Boost active batch · {industry.BoostPrice} coins", "boost_factory", factory,
+                            AddIndustryButton(panel, Translate($"Boost active batch · {industry.BoostPrice} coins", $"Acelerar lote activo · {industry.BoostPrice} monedas"), "boost_factory", factory,
                                 () => farm.Wallet.Coins >= industry.BoostPrice && queue.Any(batch =>
                                     !batch.Boosted && (batch.ReadyAt - farm.ServerTime).TotalSeconds > FarmElapsedSeconds + 2 &&
                                     (!batch.StartsAt.HasValue || (batch.StartsAt.Value - farm.ServerTime).TotalSeconds <= FarmElapsedSeconds)));
@@ -148,7 +148,7 @@ namespace FarmLand.Empire.Prototype
                     double WaitSeconds() => (starts - (queue[queue.Length - 1].PausedAt ?? farm.ServerTime)).TotalSeconds
                         - (paused ? 0 : FarmElapsedSeconds);
                     if (WaitSeconds() > 0)
-                        AddIndustryButton(panel, "Cancel last queued batch · Refund inputs and fee",
+                        AddIndustryButton(panel, Translate("Cancel last queued batch · Refund inputs and fee", "Cancelar último lote en cola · Devolver insumos y coste"),
                             "cancel_factory_batch", factory,
                             () => WaitSeconds() > 0);
                 }

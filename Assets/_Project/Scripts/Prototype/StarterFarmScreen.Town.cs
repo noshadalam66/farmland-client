@@ -213,7 +213,7 @@ namespace FarmLand.Empire.Prototype
                 townServicePanel.style.display = townServicePanel.childCount > 1 ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
-            townStaffSummary.text = $"Residents available for service staffing: {town.AvailableStaff}";
+            townStaffSummary.text = Translate($"Residents available for service staffing: {town.AvailableStaff}", $"Residentes disponibles para servicios: {town.AvailableStaff}");
             foreach (var control in townStaffControls)
                 control.Button.SetEnabled(control.Available && CanUpgradeTownService(0));
             foreach (var offer in townServiceUpgrades)
@@ -282,7 +282,7 @@ namespace FarmLand.Empire.Prototype
             townPlacementSelection.style.display = townSitePicker.style.display;
             selectTownSiteInScene.style.display = townSiteGeometry != null && townSiteGeometry.gameObject.activeInHierarchy
                 ? DisplayStyle.Flex : DisplayStyle.None;
-            selectTownSiteInScene.text = selectingTownSite ? "Cancel scene site selection" : "Select site in the scene";
+            selectTownSiteInScene.text = selectingTownSite ? Translate("Cancel scene site selection", "Cancelar selección de terreno") : Translate("Select site in the scene", "Seleccionar terreno en la escena");
             selectTownSiteInScene.SetEnabled(!busy);
             if (!ReferenceEquals(displayedTownSites, town.Sites))
                 RebuildTownSiteMap(town.Sites);
@@ -309,7 +309,7 @@ namespace FarmLand.Empire.Prototype
             bool eastConnected = false;
             foreach (string district in new[] { "west", "east" })
             {
-                townSiteMap.Add(new Label(district == "west" ? "West district" : "East district"));
+                townSiteMap.Add(new Label(district == "west" ? Translate("West district", "Distrito oeste") : Translate("East district", "Distrito este")));
                 var zones = new Dictionary<string, VisualElement>();
                 foreach (TownSite site in sites ?? Array.Empty<TownSite>())
                 {
@@ -326,7 +326,7 @@ namespace FarmLand.Empire.Prototype
                     string siteName = site.BridgeOnly ? "Bridge crossing" : site.Site;
                     string label = site.BridgeOnly ? siteName : $"{district} · {siteName}";
                     bool available = site.Connected && site.OccupiedBy == null;
-                    string status = site.OccupiedBy?.Replace('_', ' ') ?? (available ? "Vacant" : "Disconnected");
+                    string status = site.OccupiedBy?.Replace('_', ' ') ?? (available ? Translate("Vacant", "Libre") : Translate("Disconnected", "Sin conexión"));
                     var cell = new Button(() => townSitePicker.value = label)
                     {
                         text = $"{siteName} · {status}",
@@ -340,7 +340,7 @@ namespace FarmLand.Empire.Prototype
                     choices.Add(label);
                 }
             }
-            townSiteSummary.text = eastConnected ? "East district connected" : "East district requires a bridge";
+            townSiteSummary.text = eastConnected ? Translate("East district connected", "Distrito este conectado") : Translate("East district requires a bridge", "El distrito este necesita un puente");
             townSitePicker.choices = choices;
             townSitePicker.SetValueWithoutNotify(choices.Contains(selected) ? selected : AutomaticSite);
         }
@@ -354,7 +354,7 @@ namespace FarmLand.Empire.Prototype
             if (!visible) return;
             townBudgetDetails.text = budget.Paid ? $"City services funded for week of {budget.Period} UTC"
                 : $"City operating budget due for week of {budget.Period} UTC";
-            payTownBudget.text = $"Fund city services · {budget.Due} coins";
+            payTownBudget.text = Translate($"Fund city services · {budget.Due} coins", $"Financiar servicios urbanos · {budget.Due} monedas");
             payTownBudget.SetEnabled(!busy && !reloadRequired && pending == null && farm.Wallet.Coins >= budget.Due);
         }
 
@@ -491,8 +491,8 @@ namespace FarmLand.Empire.Prototype
             if (selected == null) return true;
             if (!selected.Connected || selected.OccupiedBy != null)
             {
-                status.text = selected.OccupiedBy != null ? "Choose a vacant construction site."
-                    : "Build a bridge to connect this construction site.";
+                status.text = selected.OccupiedBy != null ? Translate("Choose a vacant construction site.", "Elige un terreno de construcción libre.")
+                    : Translate("Build a bridge to connect this construction site.", "Construye un puente para conectar este terreno.");
                 return true;
             }
             foreach (var choice in townSiteChoices)
