@@ -186,32 +186,32 @@ namespace FarmLand.Empire.Prototype
             }
 
             leaderboardStatus.text = board.Enabled
-                ? "Your scores can appear under a generated farm name."
-                : "Your farm is hidden. Join to share your scores under a generated name.";
+                ? Translate("Your scores can appear under a generated farm name.", "Tus puntuaciones pueden aparecer con un nombre de granja generado.")
+                : Translate("Your farm is hidden. Join to share your scores under a generated name.", "Tu granja está oculta. Únete para compartir tus puntuaciones con un nombre generado.");
             if (!string.IsNullOrEmpty(board.SnapshotDay)) leaderboardStatus.text += $" Snapshot {board.SnapshotDay} UTC.";
             else if (leaderboardCategory.index > 0 && leaderboardPeriod.index > 0)
-                leaderboardStatus.text += " No published snapshot for this period.";
+                leaderboardStatus.text += Translate(" No published snapshot for this period.", " No hay una clasificación publicada para este período.");
             if (board.Scope == "region" && string.IsNullOrEmpty(board.RegionId))
-                leaderboardStatus.text += " Generate a world in a supported region to join regional rankings.";
-            leaderboardVisibility.text = board.Enabled ? "Hide my farm" : "Join leaderboard";
-            if (board.YourRank != null) personalRank.text = $"Your rank: {RankLabel(board.YourRank)}";
-            else if (board.Enabled) personalRank.text = "No personal rank for this category yet.";
+                leaderboardStatus.text += Translate(" Generate a world in a supported region to join regional rankings.", " Genera un mundo en una región compatible para participar en la clasificación regional.");
+            leaderboardVisibility.text = board.Enabled ? Translate("Hide my farm", "Ocultar mi granja") : Translate("Join leaderboard", "Unirme a la clasificación");
+            if (board.YourRank != null) personalRank.text = Translate($"Your rank: {RankLabel(board.YourRank)}", $"Tu posición: {RankLabel(board.YourRank)}");
+            else if (board.Enabled) personalRank.text = Translate("No personal rank for this category yet.", "Aún no tienes una posición en esta categoría.");
 
             if (board.Breakdown?.Length > 0)
             {
-                leaderboardRows.Add(new Label("Your empire score breakdown"));
+                leaderboardRows.Add(new Label(Translate("Your empire score breakdown", "Desglose de tu puntuación")));
                 foreach (ScoreComponent component in board.Breakdown)
                     leaderboardRows.Add(new Label($"{component.Category} · {component.Score:N0} points · {component.Weight}% weight"));
             }
 
-            if (board.Entries.Length == 0) leaderboardRows.Add(new Label("No ranked farms yet."));
+            if (board.Entries.Length == 0) leaderboardRows.Add(new Label(Translate("No ranked farms yet.", "Aún no hay granjas clasificadas.")));
             foreach (HarvestRank entry in board.Entries)
             {
-                leaderboardRows.Add(new Label(RankLabel(entry) + (entry.IsYou ? " · You" : string.Empty)));
+                leaderboardRows.Add(new Label(RankLabel(entry) + (entry.IsYou ? Translate(" · You", " · Tú") : string.Empty)));
                 if (!entry.IsYou && !string.IsNullOrEmpty(entry.PublicId) && !string.IsNullOrEmpty(board.Category))
                     leaderboardRows.Add(new Button(() => StartCoroutine(ReportRanking(board, entry)))
                     {
-                        text = $"Report suspicious score for {entry.Name}"
+                        text = Translate($"Report suspicious score for {entry.Name}", $"Informar de una puntuación sospechosa de {entry.Name}")
                     });
             }
         }
@@ -222,7 +222,7 @@ namespace FarmLand.Empire.Prototype
             busy = true;
             UpdateLeaderboardPeriodControls();
             Render();
-            leaderboardStatus.text = "Sending report…";
+            leaderboardStatus.text = Translate("Sending report…", "Enviando informe…");
             try
             {
                 long statusCode = 0;
