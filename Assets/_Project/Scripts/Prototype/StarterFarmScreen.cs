@@ -38,6 +38,11 @@ namespace FarmLand.Empire.Prototype
         private bool nativeSignInCancelled;
 #endif
         private VisualElement screenRoot;
+        private VisualElement farmNavigation;
+        private VisualElement[] farmPages;
+        private Button[] farmTabs;
+        private Button signOutButton;
+        private int selectedFarmTab;
         private Rect previousSafeArea;
         private Vector2 previousScreenSize;
         private Vector2 previousRootSize;
@@ -394,7 +399,8 @@ namespace FarmLand.Empire.Prototype
             refresh = new Button(() => StartCoroutine(Run(null))) { text = "Refresh farm" };
             controls.Add(refresh);
             BuildWorldControls();
-            controls.Add(new Button(SignOut) { text = "Sign out" });
+            signOutButton = new Button(SignOut) { text = "Sign out" };
+            controls.Add(signOutButton);
 
             farmHint = new Label();
             farmHint.style.whiteSpace = WhiteSpace.Normal;
@@ -423,6 +429,7 @@ namespace FarmLand.Empire.Prototype
             BuildTownPanel();
             BuildProfilePanel();
             BuildLeaderboardPanel();
+            BuildFarmNavigation(panel, refresh);
             status = new Label();
             status.style.whiteSpace = WhiteSpace.Normal;
             status.style.flexShrink = 0;
@@ -435,6 +442,96 @@ namespace FarmLand.Empire.Prototype
             supportReference.style.flexShrink = 0;
             panel.Add(supportReference);
             SetSupportReference(null);
+        }
+
+        private void BuildFarmNavigation(VisualElement panel, VisualElement refreshButton)
+        {
+            string[] tabs = { "Farm", "Animals", "Build", "Market", "More" };
+            farmPages = new VisualElement[tabs.Length];
+            farmTabs = new Button[tabs.Length];
+            farmNavigation = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
+            farmNavigation.style.display = DisplayStyle.None;
+            panel.Add(farmNavigation);
+
+            // Keep the existing panels and callbacks. Move complete sections between pages.
+            VisualElement[] existing = new List<VisualElement>(controls.contentContainer.Children()).ToArray();
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                int index = i;
+                farmPages[i] = new VisualElement();
+                var button = new Button(() => SelectFarmTab(index)) { text = tabs[i] };
+                button.style.flexGrow = 1;
+                button.style.minHeight = 44;
+                button.tooltip = $"Open {tabs[i]}";
+                farmTabs[i] = button;
+                farmNavigation.Add(button);
+                controls.Add(farmPages[i]);
+            }
+
+            foreach (VisualElement element in existing)
+            {
+                if (element == farmReturnPanel) continue;
+                int page = element == livestockPanel ? 1
+                    : element == industryPanel || element == townPanel ? 2
+                    : element == marketPanel || element == warehouse || element == warehousePanel ||
+                      element == millPanel || element == bakeryPanel ? 3
+                    : element == progressionPanel || element == leaderboardPanel ||
+                      element == profilePanel || element == privacyPanel || element == signOutButton ? 4 : 0;
+                element.RemoveFromHierarchy();
+                farmPages[page].Add(element);
+            }
+
+            refreshButton.style.minHeight = 44;
+            BuildHelpAndSettings(farmPages[4]);
+            SelectFarmTab(0);
+        }
+
+        private void SelectFarmTab(int index)
+        {
+            selectedFarmTab = index;
+            for (int i = 0; i < farmPages.Length; i++)
+            {
+                bool active = i == selectedFarmTab;
+                farmPages[i].style.display = active ? DisplayStyle.Flex : DisplayStyle.None;
+                farmTabs[i].style.unityFontStyleAndWeight = active ? FontStyle.Bold : FontStyle.Normal;
+                farmTabs[i].style.borderBottomWidth = active ? 3 : 1;
+                farmTabs[i].style.borderBottomColor = active ? new Color(0.79f, 0.88f, 0.59f) : new Color(0.36f, 0.43f, 0.38f);
+            }
+            controls.scrollOffset = Vector2.zero;
+        }
+
+        private void BuildHelpAndSettings(VisualElement page)
+        {
+            const string FrameRatePreference = "farmland.frame_rate";
+            var settings = new Foldout { text = "Settings", value = false };
+            var frameRate = new DropdownField("Frame rate", new List<string> { "Device default", "30 FPS", "60 FPS" },
+                Mathf.Clamp(PlayerPrefs.GetInt(FrameRatePreference, 0), 0, 2));
+            void SetFrameRate()
+            {
+                if (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer)
+                    Application.targetFrameRate = frameRate.index == 1 ? 30 : frameRate.index == 2 ? 60 : -1;
+            }
+            SetFrameRate();
+            frameRate.RegisterValueChangedCallback(_ =>
+            {
+                PlayerPrefs.SetInt(FrameRatePreference, frameRate.index);
+                PlayerPrefs.Save();
+                SetFrameRate();
+            });
+            frameRate.style.display = Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer
+                ? DisplayStyle.Flex : DisplayStyle.None;
+            settings.Add(frameRate);
+            if (frameRate.style.display.value == DisplayStyle.Flex) page.Add(settings);
+
+            var help = new Foldout { text = "Help", value = false };
+            foreach (string item in new[] {
+                "Farm · Buy the starter parcel, plant seeds, and harvest when the timer ends.",
+                "World · Pick a region and preview its terrain before generating it.",
+                "Reconnect · Refresh the farm after a connection loss. Use the support reference when reporting an error.",
+                "Account · Review your profile, privacy, and deletion options under More."
+            })
+                help.Add(new Label(item) { style = { whiteSpace = WhiteSpace.Normal } });
+            page.Add(help);
         }
 
         private static void ApplyTextSize(VisualElement panel, Label title, bool large)
@@ -641,6 +738,7 @@ namespace FarmLand.Empire.Prototype
             DisplayProfile(null);
             if (password != null) password.value = string.Empty;
             if (status != null) status.text = string.Empty;
+            if (farmPages != null) SelectFarmTab(0);
             if (session != null) Render();
         }
 
@@ -665,6 +763,8 @@ namespace FarmLand.Empire.Prototype
             wallet.style.display = signedIn && farm?.Wallet != null && !selectingPlot
                 ? DisplayStyle.Flex : DisplayStyle.None;
             controls.style.display = signedIn && !selectingPlot ? DisplayStyle.Flex : DisplayStyle.None;
+            farmNavigation.style.display = controls.style.display;
+            farmNavigation.SetEnabled(!busy);
             cancelPlotSelection.style.display = signedIn && selectingPlot ? DisplayStyle.Flex : DisplayStyle.None;
             signIn.SetEnabled(!busy);
             controls.SetEnabled(!busy);

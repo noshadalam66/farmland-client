@@ -14,6 +14,11 @@
     #loading[hidden], [hidden] { display: none; }
     button, progress { margin: 12px auto; min-height: 32px; }
     button { padding: 8px 20px; }
+    #game-info { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+    #information { max-width: min(30rem, 86vw); max-height: 80dvh; padding: 20px; border: 1px solid #84947e; border-radius: 12px; }
+    #information::backdrop { background: #08110bdd; }
+    #information summary { cursor: pointer; padding: 10px 0; }
+    #information a { color: #c0e58b; }
     button:focus-visible, canvas:focus-visible { outline: 3px solid #c0e58b; outline-offset: -3px; }
   </style>
 </head>
@@ -28,6 +33,25 @@
     </section>
     <noscript>Enable JavaScript to play FarmLand Empire.</noscript>
   </main>
+  <button id="game-info" type="button" aria-haspopup="dialog">Game info</button>
+  <dialog id="information" aria-labelledby="information-title">
+    <h2 id="information-title">FarmLand Empire</h2>
+    <details>
+      <summary>Account</summary>
+      <p>Sign in from the game to open your saved farm. Use More → Account and privacy to manage your account.</p>
+    </details>
+    <details>
+      <summary>Game updates</summary>
+      <p>Build {{{ PRODUCT_VERSION }}}</p>
+      <a href="https://github.com/noshadalam66/farmland-client/releases" target="_blank" rel="noopener noreferrer">Release notes</a>
+    </details>
+    <details>
+      <summary>Support</summary>
+      <p>If an error shows a support reference, include that reference and the steps to reproduce it. Keep your sign-in details private.</p>
+      <a href="https://github.com/noshadalam66/farmland-client/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
+    </details>
+    <form method="dialog"><button type="submit" autofocus>Back to game</button></form>
+  </dialog>
   <script>
     (() => {
       const canvas = document.getElementById("game");
@@ -35,6 +59,8 @@
       const status = document.getElementById("status");
       const progress = document.getElementById("progress");
       const retry = document.getElementById("retry");
+      const information = document.getElementById("information");
+      document.getElementById("game-info").addEventListener("click", () => information.showModal());
       const build = "Build/";
       const config = {
         dataUrl: build + "{{{ DATA_FILENAME }}}",

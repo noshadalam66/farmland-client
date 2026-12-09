@@ -6,6 +6,8 @@ namespace FarmLand.Empire.Prototype
 {
     public sealed partial class StarterFarmScreen
     {
+        private Foldout profilePanel;
+        private Foldout privacyPanel;
         private TextField profileDisplayName;
         private TextField profileFarmName;
         private Label profileStatus;
@@ -14,7 +16,7 @@ namespace FarmLand.Empire.Prototype
 
         private void BuildProfilePanel()
         {
-            var panel = new Foldout { text = "Player profile", value = false };
+            var panel = profilePanel = new Foldout { text = "Player profile", value = false };
             profileDisplayName = new TextField("Display name") { maxLength = 32 };
             profileFarmName = new TextField("Farm name") { maxLength = 48 };
             saveProfile = new Button(() => StartCoroutine(LoadOrSaveProfile(true))) { text = "Save profile" };
@@ -31,7 +33,7 @@ namespace FarmLand.Empire.Prototype
                     StartCoroutine(LoadOrSaveProfile(false));
             });
             controls.Add(panel);
-            var privacy = new Foldout { text = "Account and privacy", value = false };
+            var privacy = privacyPanel = new Foldout { text = "Account and privacy", value = false };
             privacy.Add(new Label("Deleting your account removes your profile, farm progress, and generated world.")
                 { style = { whiteSpace = WhiteSpace.Normal } });
             privacy.Add(new Label("Sign in again before deleting if you have been signed in for more than five minutes.")
