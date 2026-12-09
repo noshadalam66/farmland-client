@@ -57,6 +57,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildTownPanel()
         {
             townPanel = new Foldout { text = "Settlement", value = false };
+            BindLabel(value => townPanel.text = value, "Settlement", "Asentamiento");
             townSummary = new Label();
             townSummary.style.whiteSpace = WhiteSpace.Normal;
             townStatus = new Label();
@@ -79,6 +80,7 @@ namespace FarmLand.Empire.Prototype
             townPanel.Add(townSitePicker);
             townPanel.Add(townSiteSummary);
             townSiteMap = new Foldout { text = "District site map", value = false };
+            BindLabel(value => townSiteMap.text = value, "District site map", "Mapa de distritos");
             townPanel.Add(townSiteMap);
             townPlacementSelection = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             townPanel.Add(townPlacementSelection);
@@ -107,6 +109,7 @@ namespace FarmLand.Empire.Prototype
             }
             townPanel.Add(townStatus);
             townServicePanel = new Foldout { text = "Schools and healthcare", value = false };
+            BindLabel(value => townServicePanel.text = value, "Schools and healthcare", "Escuelas y servicios de salud");
             displayedTownBuildings = null;
             townServiceUpgrades.Clear();
             townPanel.Add(townServicePanel);

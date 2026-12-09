@@ -27,6 +27,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildLeaderboardPanel()
         {
             leaderboardPanel = new Foldout { text = "Leaderboards", value = false };
+            BindLabel(value => leaderboardPanel.text = value, "Leaderboards", "Clasificaciones");
             controls.Add(leaderboardPanel);
             leaderboardStatus = new Label();
             leaderboardStatus.style.whiteSpace = WhiteSpace.Normal;

@@ -15,12 +15,13 @@ namespace FarmLand.Empire.Prototype
         private Button queueBaking;
         private Label queueStatus;
         private Foldout warehousePanel;
-        private Label warehouseStock;
+        private Label bakeryStock;
         private Button upgradeStorage;
 
         private void BuildBakeryPanel()
         {
             bakeryPanel = new Foldout { text = "Bakery", value = false };
+            BindLabel(value => bakeryPanel.text = value, "Bakery", "Panadería");
             bakerySummary = new Label();
             bakeryRecipe = new Label();
             bakerySummary.style.whiteSpace = WhiteSpace.Normal;
@@ -30,7 +31,7 @@ namespace FarmLand.Empire.Prototype
             bakeryPanel.Add(bakerySummary);
             bakeryPanel.Add(bakeryRecipe);
             bakeryPanel.Add(bakeryAction);
-            queueBaking = new Button(SubmitQueueBaking) { text = "Queue another loaf" };
+            queueBaking = LocalizedText(new Button(SubmitQueueBaking), "Queue another loaf", "Poner otro pan en cola");
             queueStatus = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             bakeryPanel.Add(queueBaking);
             bakeryPanel.Add(queueStatus);
@@ -38,9 +39,10 @@ namespace FarmLand.Empire.Prototype
             controls.Add(bakeryPanel);
 
             warehousePanel = new Foldout { text = "Warehouse inventory", value = false };
-            warehouseStock = new Label();
-            warehouseStock.style.whiteSpace = WhiteSpace.Normal;
-            warehousePanel.Add(warehouseStock);
+            BindLabel(value => warehousePanel.text = value, "Warehouse inventory", "Inventario del almacén");
+            bakeryStock = new Label();
+            bakeryStock.style.whiteSpace = WhiteSpace.Normal;
+            warehousePanel.Add(bakeryStock);
             upgradeStorage = new Button(SubmitStorageUpgrade);
             warehousePanel.Add(upgradeStorage);
             controls.Add(warehousePanel);
@@ -55,19 +57,19 @@ namespace FarmLand.Empire.Prototype
             if (!available) return;
 
             var stock = farm.Inventory;
-            warehouseStock.text = $"Crops · Wheat {stock.Wheat} · Corn {stock.Corn} · Rice {stock.Rice}\n" +
+            bakeryStock.text = $"Crops · Wheat {stock.Wheat} · Corn {stock.Corn} · Rice {stock.Rice}\n" +
                 $"Livestock · Milk {stock.Milk} · Eggs {stock.Eggs}\nProcessed goods · Flour {stock.Flour} · Bread {stock.Bread}/{bakery.BreadCapacity}";
             bakeryRecipe.text = $"{bakery.Recipe.Flour} flour + {bakery.Recipe.Milk} milk + {bakery.Recipe.Eggs} eggs " +
                 $"· {bakery.DurationSeconds}s per loaf";
 
             double remaining = BakerySecondsRemaining(bakery);
-            bakerySummary.text = !bakery.MillOwned ? "Build a grain mill to unlock the bakery."
-                : !bakery.Owned ? "Bakery available to buy."
-                : !bakery.ReadyAt.HasValue ? "No batch running."
-                : remaining > 0 ? $"Bread ready in {Math.Ceiling(remaining)}s" : stock.Bread >= bakery.BreadCapacity
-                    ? "Bread is ready. Free storage space or buy the upgrade." : "Bread ready to collect.";
-            bakeryAction.text = !bakery.Owned ? $"Buy bakery · {bakery.Price} coins"
-                : bakery.ReadyAt.HasValue ? "Collect bread" : "Start baking";
+            bakerySummary.text = !bakery.MillOwned ? Translate("Build a grain mill to unlock the bakery.", "Construye un molino para desbloquear la panadería.")
+                : !bakery.Owned ? Translate("Bakery available to buy.", "Panadería disponible para comprar.")
+                : !bakery.ReadyAt.HasValue ? Translate("No batch running.", "No hay lotes en producción.")
+                : remaining > 0 ? Translate($"Bread ready in {Math.Ceiling(remaining)}s", $"Pan listo en {Math.Ceiling(remaining)} s") : stock.Bread >= bakery.BreadCapacity
+                    ? Translate("Bread is ready. Free storage space or buy the upgrade.", "El pan está listo. Libera espacio o amplía el almacén.") : Translate("Bread ready to collect.", "Pan listo para recoger.");
+            bakeryAction.text = !bakery.Owned ? Translate($"Buy bakery · {bakery.Price} coins", $"Comprar panadería · {bakery.Price} monedas")
+                : bakery.ReadyAt.HasValue ? Translate("Collect bread", "Recoger pan") : Translate("Start baking", "Hornear pan");
             bool canAct = !busy && !reloadRequired && pending == null;
             bakeryAction.SetEnabled(canAct && CanUseBakery(bakery));
             queueBaking.style.display = bakery.ReadyAt.HasValue && !bakery.QueuedReadyAt.HasValue
@@ -77,12 +79,12 @@ namespace FarmLand.Empire.Prototype
             if (bakery.QueuedReadyAt.HasValue)
             {
                 double queued = (bakery.QueuedReadyAt.Value - farm.ServerTime).TotalSeconds - FarmElapsedSeconds;
-                queueStatus.text = queued > 0 ? $"Second loaf ready in {Math.Ceiling(queued)}s" : "Second loaf ready";
+                queueStatus.text = queued > 0 ? Translate($"Second loaf ready in {Math.Ceiling(queued)}s", $"Segundo pan listo en {Math.Ceiling(queued)} s") : Translate("Second loaf ready", "Segundo pan listo");
             }
-            upgradeStorage.text = bakery.StorageUpgraded ? "Bread storage upgraded"
-                : $"Upgrade bread storage · {bakery.StoragePrice} coins";
+            upgradeStorage.text = bakery.StorageUpgraded ? Translate("Bread storage upgraded", "Almacén de pan ampliado")
+                : Translate($"Upgrade bread storage · {bakery.StoragePrice} coins", $"Ampliar almacén de pan · {bakery.StoragePrice} monedas");
             upgradeStorage.SetEnabled(canAct && CanUpgradeStorage(bakery));
-            sellBread.text = $"Sell bread · {bakery.BreadPrice} coins";
+            sellBread.text = Translate($"Sell bread · {bakery.BreadPrice} coins", $"Vender pan · {bakery.BreadPrice} monedas");
             sellBread.SetEnabled(canAct && stock.Bread > 0 && bakery.BreadPrice > 0);
         }
 
