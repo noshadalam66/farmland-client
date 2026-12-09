@@ -43,6 +43,8 @@ namespace FarmLand.Empire.Prototype
         private Button[] farmTabs;
         private Button signOutButton;
         private int selectedFarmTab;
+        private const string TouchTargetsPreference = "farmland.large_touch_targets";
+        private const string FarmingGuidePreference = "farmland.show_farming_guide";
         private Rect previousSafeArea;
         private Vector2 previousScreenSize;
         private Vector2 previousRootSize;
@@ -260,6 +262,9 @@ namespace FarmLand.Empire.Prototype
             panel.style.backgroundColor = new Color(0.13f, 0.18f, 0.14f);
             panel.style.color = Color.white;
             root.Add(panel);
+            panel.AddToClassList("farmland-panel");
+            panel.EnableInClassList("farmland-touch-targets",
+                PlayerPrefs.GetInt(TouchTargetsPreference, Application.isMobilePlatform ? 1 : 0) != 0);
             var title = new Label("FarmLand Empire");
             panel.Add(title);
             var analytics = new Toggle { text = "Share optional usage counts", value = PlayerPrefs.GetInt(AnalyticsPreference, 0) != 0 };
@@ -405,7 +410,13 @@ namespace FarmLand.Empire.Prototype
             farmHint = new Label();
             farmHint.style.whiteSpace = WhiteSpace.Normal;
             controls.Add(farmHint);
-            showFarmGuide = new Toggle { text = "Show farming guide", value = true };
+            showFarmGuide = new Toggle { text = "Show farming guide", value = PlayerPrefs.GetInt(FarmingGuidePreference, 1) != 0 };
+            showFarmGuide.RegisterValueChangedCallback(change =>
+            {
+                PlayerPrefs.SetInt(FarmingGuidePreference, change.newValue ? 1 : 0);
+                PlayerPrefs.Save();
+                Render();
+            });
             controls.Add(showFarmGuide);
             BuildLivestockPanel();
             progressionPanel = new Foldout { text = "Farm progression", value = false };
@@ -463,6 +474,21 @@ namespace FarmLand.Empire.Prototype
                 button.style.flexGrow = 1;
                 button.style.minHeight = 44;
                 button.tooltip = $"Open {tabs[i]}";
+                button.RegisterCallback<KeyDownEvent>(evt =>
+                {
+                    int destination = evt.keyCode switch
+                    {
+                        KeyCode.LeftArrow => (index + farmTabs.Length - 1) % farmTabs.Length,
+                        KeyCode.RightArrow => (index + 1) % farmTabs.Length,
+                        KeyCode.Home => 0,
+                        KeyCode.End => farmTabs.Length - 1,
+                        _ => -1
+                    };
+                    if (destination < 0 || busy) return;
+                    SelectFarmTab(destination);
+                    farmTabs[destination].Focus();
+                    evt.StopPropagation();
+                });
                 farmTabs[i] = button;
                 farmNavigation.Add(button);
                 controls.Add(farmPages[i]);
@@ -482,7 +508,7 @@ namespace FarmLand.Empire.Prototype
             }
 
             refreshButton.style.minHeight = 44;
-            BuildHelpAndSettings(farmPages[4]);
+            BuildHelpAndSettings(farmPages[4], panel);
             SelectFarmTab(0);
         }
 
@@ -500,10 +526,22 @@ namespace FarmLand.Empire.Prototype
             controls.scrollOffset = Vector2.zero;
         }
 
-        private void BuildHelpAndSettings(VisualElement page)
+        private void BuildHelpAndSettings(VisualElement page, VisualElement panel)
         {
             const string FrameRatePreference = "farmland.frame_rate";
             var settings = new Foldout { text = "Settings", value = false };
+            var touchTargets = new Toggle
+            {
+                text = "Larger controls",
+                value = panel.ClassListContains("farmland-touch-targets")
+            };
+            touchTargets.RegisterValueChangedCallback(change =>
+            {
+                panel.EnableInClassList("farmland-touch-targets", change.newValue);
+                PlayerPrefs.SetInt(TouchTargetsPreference, change.newValue ? 1 : 0);
+                PlayerPrefs.Save();
+            });
+            settings.Add(touchTargets);
             var frameRate = new DropdownField("Frame rate", new List<string> { "Device default", "30 FPS", "60 FPS" },
                 Mathf.Clamp(PlayerPrefs.GetInt(FrameRatePreference, 0), 0, 2));
             void SetFrameRate()
@@ -521,7 +559,7 @@ namespace FarmLand.Empire.Prototype
             frameRate.style.display = Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer
                 ? DisplayStyle.Flex : DisplayStyle.None;
             settings.Add(frameRate);
-            if (frameRate.style.display.value == DisplayStyle.Flex) page.Add(settings);
+            page.Add(settings);
 
             var help = new Foldout { text = "Help", value = false };
             foreach (string item in new[] {
