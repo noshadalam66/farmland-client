@@ -1,1 +1,23 @@
 @import url("unity-theme://default");
+
+
+.farmland-panel .unity-button:focus,
+.farmland-panel .unity-toggle:focus,
+.farmland-panel .unity-popup-field:focus,
+.farmland-panel .unity-text-field__input:focus {
+    border-left-color: #d9f4a4;
+    border-right-color: #d9f4a4;
+    border-top-color: #d9f4a4;
+    border-bottom-color: #d9f4a4;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-top-width: 2px;
+    border-bottom-width: 2px;
+}
+
+.farmland-touch-targets .unity-button,
+.farmland-touch-targets .unity-toggle,
+.farmland-touch-targets .unity-popup-field__input,
+.farmland-touch-targets .unity-text-field__input {
+    min-height: 44px;
+}
