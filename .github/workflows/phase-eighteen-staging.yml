@@ -1,19 +1,24 @@
 name: Phase 18 staging builds
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_environment:
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: farmland-staging-builds
+  group: farmland-signed-builds-${{ inputs.release_environment || 'staging' }}
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (inputs.release_environment == '' || inputs.release_environment == 'production')
     runs-on: [self-hosted, macOS, farmland-unity]
-    environment: staging
+    environment: ${{ inputs.release_environment || 'staging' }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
@@ -27,7 +32,7 @@ jobs:
       FARMLAND_GOOGLE_MAPS_BROWSER_KEY: ${{ vars.FARMLAND_GOOGLE_MAPS_BROWSER_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - name: Build staging player
+      - name: Build signed player
         shell: bash
         env:
           BUILD_TARGET: ${{ matrix.target }}
@@ -38,10 +43,10 @@ jobs:
           FARMLAND_ANDROID_KEY_PASSWORD: ${{ matrix.target == 'Android' && secrets.FARMLAND_ANDROID_KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail
-          test -x "${UNITY_EDITOR:?Set FARMLAND_UNITY_EDITOR on the staging environment}"
+          test -x "${UNITY_EDITOR:?Set FARMLAND_UNITY_EDITOR on the selected environment}"
           "$UNITY_EDITOR" -batchmode -quit -projectPath "$GITHUB_WORKSPACE" \
             -buildTarget "$BUILD_TARGET" \
-            -executeMethod FarmLand.Empire.Editor.PilotBuild.BuildStaging -logFile -
+            -executeMethod FarmLand.Empire.Editor.PilotBuild.BuildSignedRelease -logFile -
       - name: Archive and export iOS
         if: matrix.target == 'iOS'
         shell: bash
@@ -51,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f "${EXPORT_OPTIONS:?Set FARMLAND_IOS_EXPORT_OPTIONS to the export options plist on the runner}"
-          : "${TEAM_ID:?Set FARMLAND_IOS_TEAM_ID for staging}"
+          : "${TEAM_ID:?Set FARMLAND_IOS_TEAM_ID on the selected environment}"
           projects=(Builds/Release/iOS/*/ios-xcode/Unity-iPhone.xcodeproj)
           test "${#projects[@]}" -eq 1
           test -d "${projects[0]}"
@@ -61,7 +66,7 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/FarmLandEmpire-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.xcarchive" \
-            -exportPath Builds/StageExport -exportOptionsPlist "$EXPORT_OPTIONS"
+            -exportPath Builds/IosExport -exportOptionsPlist "$EXPORT_OPTIONS"
       - name: Verify artifact
         shell: bash
         env:
@@ -76,21 +81,37 @@ jobs:
               jarsigner -verify "${bundles[0]}" | grep -q 'jar verified'
               ;;
             iOS)
-              packages=(Builds/StageExport/*.ipa)
+              packages=(Builds/IosExport/*.ipa)
               test "${#packages[@]}" -eq 1
               test -s "${packages[0]}"
+              extracted="$(mktemp -d "$RUNNER_TEMP/farmland-ipa.XXXXXX")"
+              trap 'rm -rf -- "$extracted"' EXIT
+              ditto -x -k "${packages[0]}" "$extracted"
+              apps=("$extracted"/Payload/*.app)
+              test "${#apps[@]}" -eq 1
+              test -d "${apps[0]}"
+              codesign --verify --strict "${apps[0]}"
               ;;
             WebGL)
               pages=(Builds/Release/WebGL/*/web/index.html)
               test "${#pages[@]}" -eq 1
               test -s "${pages[0]}"
+              build="$(dirname "${pages[0]}")/Build"
+              for extension in loader.js framework.js wasm data; do
+                files=("$build"/*."$extension" "$build"/*."$extension".br "$build"/*."$extension".gz "$build"/*."$extension".unityweb)
+                found=false
+                for file in "${files[@]}"; do
+                  if [[ -s "$file" ]]; then found=true; break; fi
+                done
+                "$found"
+              done
               ;;
           esac
       - uses: actions/upload-artifact@v4
         with:
-          name: farmland-staging-${{ matrix.target }}-${{ github.sha }}
+          name: farmland-${{ inputs.release_environment || 'staging' }}-${{ matrix.target }}-${{ github.sha }}
           path: |
             Builds/Release/Android/*/FarmLandEmpire.aab
             Builds/Release/WebGL/*/web/
-            Builds/StageExport/*.ipa
+            Builds/IosExport/*.ipa
           if-no-files-found: error

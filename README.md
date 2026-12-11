@@ -212,26 +212,26 @@ for that environment. Outputs are under `Builds/Release/`.
 - **Android** produces an AAB. Configure the project's application ID and
   release signing before uploading the bundle to Google Play internal testing.
   Use the pilot APK for direct device installation.
-- **iOS** exports an Xcode project. Archive and sign it on macOS for TestFlight.
+- **iOS** exports an Xcode project locally. The staging and production workflows archive it and export a signed IPA.
 
 Verify the same-account handoff against the same deployed API and Firebase project.
 
-Run **Phase 1 release builds** from **Actions** on `main` to package all
-three targets from one commit. The workflow requires a project-controlled
-macOS runner labeled `farmland-unity`, with an activated Unity version
-matching `ProjectSettings/ProjectVersion.txt` and the WebGL, Android, and
-iOS modules. Set these GitHub repository variables:
+### Phase 21 production builds
 
-| Variable | Value |
-| --- | --- |
-| `FARMLAND_UNITY_EDITOR` | Absolute path to the runner's Unity executable |
-| `FARMLAND_API_ORIGIN` | HTTPS origin of the shared test deployment |
-| `FARMLAND_FIREBASE_WEB_API_KEY` | Client API key for that deployment's Firebase project |
-| `FARMLAND_FIREBASE_AUTH_DOMAIN` | Optional Firebase Auth domain for Google and Apple sign-in on WebGL |
-| `FARMLAND_GOOGLE_MAPS_BROWSER_KEY` | Optional restricted browser key |
+Run **Phase 21 production builds** from **Actions** on `main`. It uses the
+same signed build workflow as staging with the `production` GitHub
+environment. Configure that environment using the staging table above,
+with the production API and Firebase project, app IDs, signing credentials,
+and iOS export options. Use the same workflow run for the Android AAB, iOS
+IPA, and WebGL player. Download and retain the artifacts with their source
+commit before distributing them.
 
-Download the artifacts from the same workflow run before performing the
-Android → web → iOS → Android handoff above.
+Use staging builds for the cross-platform save, device performance, and
+recovery checks. For the production candidate, verify the app identifiers
+and store signing, confirm the production WebGL host serves the complete
+player over HTTPS, and repeat the same-account handoff against the
+production release candidate. Building the packages does not publish them
+to the stores or the WebGL host.
 
 ### Phase 2 release acceptance
 

@@ -14,9 +14,11 @@ namespace FarmLand.Empire.Editor
 
         public static void BuildRelease() => BuildPlayer(true);
 
-        public static void BuildStaging() => BuildPlayer(true, staging: true);
+        public static void BuildStaging() => BuildSignedRelease();
 
-        private static void BuildPlayer(bool release, bool staging = false)
+        public static void BuildSignedRelease() => BuildPlayer(true, signed: true);
+
+        private static void BuildPlayer(bool release, bool signed = false)
         {
             if (!Application.isBatchMode)
                 throw new InvalidOperationException("Run the build from Unity batch mode.");
@@ -43,7 +45,7 @@ namespace FarmLand.Empire.Editor
                 ? Environment.GetEnvironmentVariable("FARMLAND_GOOGLE_MAPS_BROWSER_KEY")?.Trim() ?? ""
                 : "";
 
-            string authDomain = staging ? Required("FARMLAND_FIREBASE_AUTH_DOMAIN")
+            string authDomain = signed ? Required("FARMLAND_FIREBASE_AUTH_DOMAIN")
                 : Environment.GetEnvironmentVariable("FARMLAND_FIREBASE_AUTH_DOMAIN")?.Trim() ?? "";
             var group = BuildPipeline.GetBuildTargetGroup(target);
             var namedTarget = UnityEditor.Build.NamedBuildTarget.FromBuildTargetGroup(group);
@@ -66,9 +68,9 @@ namespace FarmLand.Empire.Editor
             bool previousBundleSetting = EditorUserBuildSettings.buildAppBundle;
             try
             {
-                if (staging && target != BuildTarget.WebGL)
+                if (signed && target != BuildTarget.WebGL)
                     PlayerSettings.SetApplicationIdentifier(namedTarget, Required("FARMLAND_APP_ID"));
-                if (staging && target == BuildTarget.Android)
+                if (signed && target == BuildTarget.Android)
                 {
                     string keystore = Required("FARMLAND_ANDROID_KEYSTORE");
                     if (!Path.IsPathRooted(keystore) || !File.Exists(keystore))
@@ -110,12 +112,12 @@ namespace FarmLand.Empire.Editor
             }
             finally
             {
-                if (staging && target != BuildTarget.WebGL)
+                if (signed && target != BuildTarget.WebGL)
                     PlayerSettings.SetApplicationIdentifier(namedTarget, previousIdentifier);
                 if (target == BuildTarget.Android)
                 {
                     EditorUserBuildSettings.buildAppBundle = previousBundleSetting;
-                    if (staging)
+                    if (signed)
                     {
                         PlayerSettings.Android.useCustomKeystore = previousCustomKeystore;
                         PlayerSettings.Android.keystoreName = previousKeystore;
