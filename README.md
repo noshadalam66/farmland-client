@@ -632,3 +632,16 @@ seeding. A ready shellfish batch remains available to harvest.
 
 The Pacifica Coast option appears in the region picker when the matching
 terrain sources and catalog entry are deployed.
+
+### Phase 25 presentation and usage checks
+
+Regenerate the starter scene to see furrows, fences, orchard trees, and
+new settlement details. In a built player, verify crop growth, light wind
+motion, and the ready marker on both plots and in generated worlds.
+
+**Share optional usage and diagnostics** is off by default, including for
+players who opted into the earlier usage-only setting. With consent on, the
+client can submit fixed onboarding milestones, return-day milestones,
+a frame-rate band from a short focused sample, and a managed-exception
+flag. With consent off, telemetry stops and its local milestone and
+retention records are cleared. Gameplay and saved progress are unaffected.

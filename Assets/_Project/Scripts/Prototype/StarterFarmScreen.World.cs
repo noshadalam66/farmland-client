@@ -647,6 +647,7 @@ namespace FarmLand.Empire.Prototype
                     sources.Add($"Water: {package.WaterSource}");
                 if (!string.IsNullOrEmpty(package.GeographySummary)) sources.Add(package.GeographySummary);
                 terrainSources.text = string.Join("\n", sources);
+                RecordUsageMilestone("terrain_opened");
             }
             finally
             {

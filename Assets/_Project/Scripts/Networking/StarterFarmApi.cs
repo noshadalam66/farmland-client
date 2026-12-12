@@ -875,9 +875,9 @@ namespace FarmLand.Empire.Networking
                 JsonConvert.SerializeObject(command), complete);
         }
 
-        public IEnumerator ReportFarmOpened(string token, string platform)
+        public IEnumerator ReportUsage(string token, string platform, string eventName)
         {
-            var data = new JObject { ["event"] = "farm_opened", ["platform"] = platform };
+            var data = new JObject { ["event"] = eventName, ["platform"] = platform };
             return SendRequest(UnityWebRequest.kHttpVerbPOST, "/v1/analytics", token,
                 data.ToString(Formatting.None), _ => { });
         }

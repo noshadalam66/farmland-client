@@ -41,6 +41,8 @@ namespace FarmLand.Empire.Editor
 
             var light = new GameObject("Sun", typeof(Light)).GetComponent<Light>();
             light.type = LightType.Directional;
+            light.color = new Color(1f, 0.92f, 0.76f);
+            light.intensity = 1.08f;
             light.shadows = LightShadows.Soft;
             light.transform.rotation = Quaternion.Euler(50, -30, 0);
 
@@ -52,6 +54,9 @@ namespace FarmLand.Empire.Editor
 
             ground.transform.SetParent(fixedFarm.transform);
             soil.transform.SetParent(fixedFarm.transform);
+            Material furrows = CreateMaterial(new Color(0.35f, 0.20f, 0.12f), assetPrefix + " Furrows.mat");
+            AddFurrows(fixedFarm.transform, Vector3.zero, furrows);
+            AddFarmScenery(fixedFarm.transform, assetPrefix);
             GameObject cropMarker = CreateCropVisual(fixedFarm.transform, Vector3.zero, assetPrefix);
 
             var settings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -71,7 +76,7 @@ namespace FarmLand.Empire.Editor
             controller.FindProperty("waterMaterial").objectReferenceValue =
                 CreateMaterial(new Color(0.12f, 0.41f, 0.64f), assetPrefix + " Water.mat");
             controller.ApplyModifiedPropertiesWithoutUndo();
-            AddExpansionPreview(controller, cropMarker.transform.parent, assetPrefix);
+            AddExpansionPreview(controller, cropMarker.transform.parent, assetPrefix, furrows);
             AddTownPreview(controller, fixedFarm.transform, assetPrefix);
             AddServicePreview(controller, fixedFarm.transform, assetPrefix);
             configure?.Invoke(controller);
@@ -81,7 +86,7 @@ namespace FarmLand.Empire.Editor
             Selection.activeGameObject = screen;
         }
 
-        private static void AddExpansionPreview(SerializedObject controller, Transform parent, string assetPrefix)
+        private static void AddExpansionPreview(SerializedObject controller, Transform parent, string assetPrefix, Material furrows)
         {
             var expansion = new GameObject("Expansion Plot");
             expansion.transform.SetParent(parent, false);
@@ -89,12 +94,40 @@ namespace FarmLand.Empire.Editor
                 new Color(0.47f, 0.28f, 0.17f), assetPrefix + " Expansion Soil.mat");
             GameObject crop = CreateCropVisual(expansion.transform, new Vector3(2.65f, 0, 0), assetPrefix);
             soil.transform.SetParent(expansion.transform);
+            AddFurrows(expansion.transform, new Vector3(2.65f, 0, 0), furrows);
             expansion.SetActive(false);
 
             controller.FindProperty("expansionPlotCollider").objectReferenceValue = soil.GetComponent<Collider>();
             controller.FindProperty("expansionGeometry").objectReferenceValue = expansion;
             controller.FindProperty("expansionCropMarker").objectReferenceValue = crop;
             controller.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AddFurrows(Transform parent, Vector3 center, Material soil)
+        {
+            for (int row = -2; row <= 2; row++)
+                TownPiece(parent, "Furrow", center + new Vector3(0, 0.155f, row * 0.42f),
+                    new Vector3(2.28f, 0.035f, 0.085f), soil);
+        }
+
+        private static void AddFarmScenery(Transform parent, string assetPrefix)
+        {
+            Material timber = CreateMaterial(new Color(0.45f, 0.30f, 0.18f), assetPrefix + " Fence Timber.mat");
+            Material foliage = CreateMaterial(new Color(0.30f, 0.47f, 0.25f), assetPrefix + " Tree Canopy.mat");
+            for (int i = 0; i < 5; i++)
+                TownPiece(parent, "Fence post", new Vector3(-3.44f + i * 0.72f, 0.14f, -2.16f),
+                    new Vector3(0.075f, 0.45f, 0.075f), timber);
+            for (int rail = 0; rail < 2; rail++)
+                TownPiece(parent, "Fence rail", new Vector3(-2f, 0.09f + rail * 0.17f, -2.16f),
+                    new Vector3(2.98f, 0.06f, 0.06f), timber);
+            for (int i = 0; i < 2; i++)
+            {
+                var position = new Vector3(-3.45f + i * 0.78f, 0, -3.06f - i * 0.34f);
+                TownPiece(parent, "Tree trunk", position + Vector3.up * 0.30f,
+                    new Vector3(0.09f, 0.32f, 0.09f), timber, PrimitiveType.Cylinder);
+                TownPiece(parent, "Tree crown", position + Vector3.up * 0.71f,
+                    new Vector3(0.64f, 0.71f, 0.55f), foliage, PrimitiveType.Sphere);
+            }
         }
 
         private static GameObject CreateCropVisual(Transform parent, Vector3 center, string assetPrefix)
@@ -106,9 +139,11 @@ namespace FarmLand.Empire.Editor
             var wheat = new GameObject("Wheat");
             var corn = new GameObject("Corn");
             var rice = new GameObject("Rice");
+            var orchard = new GameObject("Orchard");
             wheat.transform.SetParent(bed.transform, false);
             corn.transform.SetParent(bed.transform, false);
             rice.transform.SetParent(bed.transform, false);
+            orchard.transform.SetParent(bed.transform, false);
             var wheatMaterial = CreateMaterial(new Color(0.91f, 0.69f, 0.24f), assetPrefix + " Wheat.mat");
             var cornMaterial = CreateMaterial(new Color(0.27f, 0.52f, 0.19f), assetPrefix + " Corn.mat");
             var riceMaterial = CreateMaterial(new Color(0.47f, 0.68f, 0.32f), assetPrefix + " Rice.mat");
@@ -126,10 +161,24 @@ namespace FarmLand.Empire.Editor
                     new Vector3(0.30f, 0.32f, 0.24f), riceMaterial, PrimitiveType.Sphere);
             }
 
+            var bark = CreateMaterial(new Color(0.41f, 0.25f, 0.15f), assetPrefix + " Orchard Bark.mat");
+            var fruit = CreateMaterial(new Color(0.83f, 0.33f, 0.18f), assetPrefix + " Orchard Fruit.mat");
+            for (int column = -1; column <= 1; column += 2)
+            {
+                var trunk = new Vector3(column * 0.53f, 0, 0);
+                TownPiece(orchard.transform, "Orchard trunk", trunk + Vector3.up * 0.22f,
+                    new Vector3(0.085f, 0.25f, 0.085f), bark, PrimitiveType.Cylinder);
+                TownPiece(orchard.transform, "Orchard crown", trunk + Vector3.up * 0.53f,
+                    new Vector3(0.64f, 0.55f, 0.58f), cornMaterial, PrimitiveType.Sphere);
+                for (int x = -1; x <= 1; x++)
+                    TownPiece(orchard.transform, "Fruit", trunk + new Vector3(x * 0.14f, 0.48f, -0.22f),
+                        Vector3.one * 0.12f, fruit, PrimitiveType.Sphere);
+            }
+
             var ready = TownPiece(bed.transform, "Ready to harvest", Vector3.up * 0.91f,
                 Vector3.one * 0.16f, wheatMaterial);
             ready.transform.localRotation = Quaternion.Euler(0, 45, 45);
-            bed.AddComponent<PlotCropVisual>().Configure(wheat, corn, rice, ready);
+            bed.AddComponent<PlotCropVisual>().Configure(wheat, corn, rice, ready, orchard);
             bed.SetActive(false);
             return bed;
         }
@@ -144,6 +193,12 @@ namespace FarmLand.Empire.Editor
 
             GameObject road = TownPiece(settlement.transform, "Road", new Vector3(0, -0.06f, 1.65f),
                 new Vector3(7.5f, 0.08f, 0.55f), roadMaterial);
+            Material stone = CreateMaterial(new Color(0.63f, 0.59f, 0.46f), assetPrefix + " Road Stone.mat");
+            for (int i = 0; i < 9; i++)
+            {
+                TownPiece(settlement.transform, "Road shoulder", new Vector3(-3.5f + i * 0.875f, -0.023f, 1.88f),
+                    new Vector3(0.30f, 0.018f, 0.052f), stone).transform.SetParent(road.transform, true);
+            }
             road.SetActive(false);
             controller.FindProperty("roadGeometry").objectReferenceValue = road;
 
@@ -164,6 +219,12 @@ namespace FarmLand.Empire.Editor
                 GameObject eastRoof = TownPiece(cottage.transform, "East Roof", new Vector3(0.26f, 0.68f, 0),
                     new Vector3(0.63f, 0.09f, 1.04f), roofMaterial);
                 eastRoof.transform.localRotation = Quaternion.Euler(0, 0, -24);
+                TownPiece(cottage.transform, "Window glass", new Vector3(-0.32f, 0.28f, -0.438f),
+                    new Vector3(0.19f, 0.18f, 0.035f), roadMaterial);
+                TownPiece(cottage.transform, "Window sill", new Vector3(-0.32f, 0.176f, -0.462f),
+                    new Vector3(0.23f, 0.04f, 0.09f), roofMaterial);
+                TownPiece(cottage.transform, "Chimney", new Vector3(0.3f, 0.75f, 0.19f),
+                    new Vector3(0.16f, 0.33f, 0.16f), roofMaterial);
                 cottage.SetActive(false);
                 cottages.GetArrayElementAtIndex(i).objectReferenceValue = cottage;
             }

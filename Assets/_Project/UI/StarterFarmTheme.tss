@@ -27,3 +27,9 @@
     background-color: #101610;
     -unity-font-style: bold;
 }
+
+.farmland-title {
+    color: #f3dba2;
+    -unity-font-style: bold;
+    margin-bottom: 8px;
+}
