@@ -598,7 +598,7 @@ namespace FarmLand.Empire.Networking
 
     public sealed class FarmCommand
     {
-        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null, string industryCode = null, string townSite = null, string townBuildingId = null)
+        private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null, string industryCode = null, string townSite = null, string townBuildingId = null, string townZone = null, int? townRotation = null)
         {
             if (expectedRevision < 0)
                 throw new ArgumentOutOfRangeException(nameof(expectedRevision));
@@ -616,6 +616,8 @@ namespace FarmLand.Empire.Networking
             IndustryCode = industryCode;
             TownSite = townSite;
             TownBuildingId = townBuildingId;
+            TownZone = townZone;
+            TownRotation = townRotation;
             ExpectedRevision = expectedRevision;
             CommandId = Guid.NewGuid();
         }
@@ -758,11 +760,20 @@ namespace FarmLand.Empire.Networking
         public static FarmCommand CancelTownOrder(int revision, string key, string date) =>
             new FarmCommand("cancel_town_order", revision, orderKey: key, orderDate: date);
 
-        public static FarmCommand BuildTown(int revision, string building, string site = null)
+        [JsonProperty("townZone", NullValueHandling = NullValueHandling.Ignore)]
+        public string TownZone { get; }
+
+        [JsonProperty("townRotation", NullValueHandling = NullValueHandling.Ignore)]
+        public int? TownRotation { get; }
+
+        public static FarmCommand ZoneTownSite(int revision, string site, string zone) =>
+            new FarmCommand("zone_town_site", revision, townSite: site, townZone: zone);
+
+        public static FarmCommand BuildTown(int revision, string building, string site = null, int rotation = 0)
         {
             if (string.IsNullOrWhiteSpace(building))
                 throw new ArgumentException("A building kind is required.", nameof(building));
-            return new FarmCommand("build_town", revision, building: building, townSite: site);
+            return new FarmCommand("build_town", revision, building: building, townSite: site, townRotation: site != null && rotation != 0 ? rotation : (int?)null);
         }
 
         public static FarmCommand BuyAnimal(int revision, string species)

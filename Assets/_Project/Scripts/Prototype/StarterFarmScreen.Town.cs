@@ -23,6 +23,21 @@ namespace FarmLand.Empire.Prototype
         private Label townPlacementSelection;
         private Button selectTownSiteInScene;
         private bool selectingTownSite;
+        private Toggle zoningBrush;
+        private DropdownField zoningZone;
+        private Foldout utilityNetworkPanel;
+        private DropdownField utilityOverlay;
+        private Label utilityNetworkStatus;
+        private Label constructionPreview;
+        private VisualElement constructionActions;
+        private Button rotateConstruction;
+        private Button confirmConstruction;
+        private string previewBuilding;
+        private int previewRotation;
+        private static readonly List<string> Zones = new List<string>
+        {
+            "default", "residential", "commercial", "education", "healthcare", "industrial", "infrastructure", "recreation"
+        };
         private Transform townSiteGeometry;
         private TownSite[] renderedTownSiteGeometry;
         private readonly List<(TownSite Site, BoxCollider Collider, Renderer Renderer)> townSceneSites =
@@ -82,6 +97,26 @@ namespace FarmLand.Empire.Prototype
             townSiteMap = new Foldout { text = "District site map", value = false };
             BindLabel(value => townSiteMap.text = value, "District site map", "Mapa de distritos");
             townPanel.Add(townSiteMap);
+            utilityNetworkPanel = new Foldout { value = false };
+            BindLabel(value => utilityNetworkPanel.text = value, "Roads and utilities", "Caminos y servicios");
+            utilityNetworkPanel.RegisterValueChangedCallback(change =>
+            {
+                if (change.target == utilityNetworkPanel) RenderTown();
+            });
+            utilityOverlay = new DropdownField("Inspect network",
+                new List<string> { "Roads", "Water", "Power", "Sewage" }, 0);
+            utilityOverlay.RegisterValueChangedCallback(_ => RenderTown());
+            utilityNetworkStatus = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            utilityNetworkPanel.Add(utilityOverlay);
+            utilityNetworkPanel.Add(utilityNetworkStatus);
+            townPanel.Add(utilityNetworkPanel);
+            zoningBrush = new Toggle();
+            BindLabel(value => zoningBrush.text = value, "Zoning brush", "Pincel de zonificación");
+            zoningZone = new DropdownField("Paint zone", new List<string>(Zones), 0);
+            zoningBrush.RegisterValueChangedCallback(_ => RenderTown());
+            zoningZone.RegisterValueChangedCallback(_ => RenderTown());
+            townPanel.Add(zoningBrush);
+            townPanel.Add(zoningZone);
             townPlacementSelection = new Label { style = { whiteSpace = WhiteSpace.Normal } };
             townPanel.Add(townPlacementSelection);
             selectTownSiteInScene = new Button(() =>
@@ -96,6 +131,7 @@ namespace FarmLand.Empire.Prototype
                 if (change.target == townPanel && !change.newValue)
                 {
                     selectingTownSite = false;
+                    previewBuilding = null;
                     RenderTown();
                 }
             });
@@ -103,10 +139,27 @@ namespace FarmLand.Empire.Prototype
             foreach (var entry in buildingLabels)
             {
                 string kind = entry.Kind;
-                var button = new Button(() => BuildTown(kind));
+                var button = new Button(() => PreviewConstruction(kind));
                 constructionButtons.Add(kind, button);
                 townPanel.Add(button);
             }
+            constructionPreview = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            constructionActions = new VisualElement();
+            rotateConstruction = new Button(() =>
+            {
+                previewRotation = (previewRotation + 90) % 360;
+                RenderTown();
+            }) { text = "Rotate 90°" };
+            confirmConstruction = new Button(ConfirmConstruction) { text = "Confirm placement" };
+            constructionActions.Add(constructionPreview);
+            constructionActions.Add(rotateConstruction);
+            constructionActions.Add(confirmConstruction);
+            constructionActions.Add(new Button(() =>
+            {
+                previewBuilding = null;
+                RenderTown();
+            }) { text = "Cancel placement" });
+            townPanel.Add(constructionActions);
             townPanel.Add(townStatus);
             townServicePanel = new Foldout { text = "Schools and healthcare", value = false };
             BindLabel(value => townServicePanel.text = value, "Schools and healthcare", "Escuelas y servicios de salud");
@@ -128,9 +181,15 @@ namespace FarmLand.Empire.Prototype
                 for (int i = 0; i < cottageGeometry.Length; i++)
                     if (cottageGeometry[i] != null) SetVisible(cottageGeometry[i], i < cottages);
             RenderServiceGeometry(town);
-            RenderTownSiteGeometry(town);
-            if (town == null) return;
+            if (town == null)
+            {
+                RenderTownSiteGeometry(null);
+                previewBuilding = null;
+                zoningBrush.SetValueWithoutNotify(false);
+                return;
+            }
             RenderTownSites(town);
+            RenderConstructionPreview(town);
             RenderTownBudget(town);
             RenderTownServiceUpgrades(town);
             townSummary.text = $"Residents: {town.Residents}/{town.HousingCapacity} · Homes: {cottages + CountBuildings(town, "rowhouse") + CountBuildings(town, "apartment")}";
@@ -253,7 +312,7 @@ namespace FarmLand.Empire.Prototype
                 button.text = $"Build {name} · select a vacant {option.Zone} site";
             else if (NeedsUtilities(town, kind, option))
                 button.text = $"Build {name} · needs more utilities";
-            else button.text = $"Build {name} · {option.Price} coins";
+            else button.text = $"Preview {name} · {option.Price} coins";
             button.SetEnabled(CanConstruct(town, kind, option));
         }
 
@@ -280,21 +339,27 @@ namespace FarmLand.Empire.Prototype
             townSiteSummary.style.display = townSitePicker.style.display;
             townSiteMap.style.display = townSitePicker.style.display;
             townPlacementSelection.style.display = townSitePicker.style.display;
+            if (!ReferenceEquals(displayedTownSites, town.Sites)) RebuildTownSiteMap(town.Sites);
+            RenderTownSiteGeometry(town);
             selectTownSiteInScene.style.display = townSiteGeometry != null && townSiteGeometry.gameObject.activeInHierarchy
                 ? DisplayStyle.Flex : DisplayStyle.None;
             selectTownSiteInScene.text = selectingTownSite ? "Cancel scene site selection" : "Select site in the scene";
             selectTownSiteInScene.SetEnabled(!busy);
-            if (!ReferenceEquals(displayedTownSites, town.Sites))
-                RebuildTownSiteMap(town.Sites);
 
             townSitePicker.SetEnabled(!busy);
+            zoningBrush.style.display = Array.Exists(town.Sites ?? Array.Empty<TownSite>(), entry => entry.BaseZone != null)
+                && farm.Expansion?.Owned == true ? DisplayStyle.Flex : DisplayStyle.None;
+            zoningZone.style.display = zoningBrush.style.display == DisplayStyle.Flex && zoningBrush.value ? DisplayStyle.Flex : DisplayStyle.None;
+            RenderUtilityNetwork(town);
             townPlacementSelection.text = townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite site)
                 ? $"Selected site: {townSitePicker.value} · {site.Zone} zoning"
                 : string.Empty;
             foreach (var entry in townSiteMapButtons)
             {
                 bool selected = entry.Key == townSitePicker.value;
-                entry.Value.SetEnabled(!busy && !selected);
+                TownSite cell = townSiteChoices[entry.Key];
+                bool canPaint = zoningBrush.value && !cell.BridgeOnly && cell.BaseZone != null;
+                entry.Value.SetEnabled(!busy && (canPaint ? pending == null && !reloadRequired : !selected));
             }
         }
 
@@ -327,9 +392,9 @@ namespace FarmLand.Empire.Prototype
                     string label = site.BridgeOnly ? siteName : $"{district} · {siteName}";
                     bool available = site.Connected && site.OccupiedBy == null;
                     string status = site.OccupiedBy?.Replace('_', ' ') ?? (available ? "Vacant" : "Disconnected");
-                    var cell = new Button(() => townSitePicker.value = label)
+                    var cell = new Button(() => SelectOrPaintSite(site, label))
                     {
-                        text = $"{siteName} · {status}",
+                        text = $"{siteName} · {site.Zone} · {status}",
                         style = { whiteSpace = WhiteSpace.Normal, minHeight = 36 }
                     };
                     cell.SetEnabled(available);
@@ -400,13 +465,80 @@ namespace FarmLand.Empire.Prototype
         private static string RequiredBuilding(string kind, TownBuildingOption option) =>
             option.Requires ?? (kind == "cottage" ? "road" : null);
 
-        private void BuildTown(string kind)
+        private void SelectOrPaintSite(TownSite site, string label)
+        {
+            townSitePicker.value = label;
+            if (!zoningBrush.value || site.BaseZone == null || site.BridgeOnly ||
+                !site.Connected || site.OccupiedBy != null || busy || reloadRequired || pending != null || farm == null)
+                return;
+            string zone = zoningZone.value;
+            if ((zone == "default" ? site.BaseZone : zone) == site.Zone) return;
+            pending = FarmCommand.ZoneTownSite(farm.Revision, site.Site, zone);
+            StartCoroutine(Run(pending));
+        }
+
+        private void RenderUtilityNetwork(FarmTown town)
+        {
+            bool westRoad = CountBuildings(town, "road") > 0;
+            bool eastRoad = westRoad && CountBuildings(town, "bridge") > 0;
+            int? units = SelectedUtilityCapacity(town);
+            utilityNetworkStatus.text = $"West: {(westRoad ? "road connected" : "needs a road")} · East: {(eastRoad ? "bridge connected" : "needs a bridge")}";
+            utilityNetworkStatus.text += "\nBlue: connected · Gray: disconnected · Amber: utility capacity needed";
+            if (utilityOverlay.index != 0)
+                utilityNetworkStatus.text += units.HasValue
+                    ? $"\nShared {utilityOverlay.value.ToLowerInvariant()} capacity: {units}/{town.HousingCapacity} housing demand"
+                    : "\nCapacity unavailable.";
+            if (units.HasValue && units.Value < town.HousingCapacity)
+                utilityNetworkStatus.text += $" · Shortfall: {town.HousingCapacity - units.Value}";
+        }
+
+        private int? SelectedUtilityCapacity(FarmTown town) => utilityOverlay.index switch
+        {
+            1 => town.Capacities?.Water,
+            2 => town.Capacities?.Power,
+            3 => town.Capacities?.Wastewater,
+            _ => null
+        };
+
+        private Color NetworkSiteColor(FarmTown town, TownSite site)
+        {
+            bool connected = CountBuildings(town, "road") > 0 &&
+                (site.District == "west" || CountBuildings(town, "bridge") > 0);
+            if (!connected) return new Color(0.44f, 0.44f, 0.49f);
+            int? capacity = SelectedUtilityCapacity(town);
+            return utilityOverlay.index != 0 && (!capacity.HasValue || capacity.Value < town.HousingCapacity || capacity.Value == 0)
+                ? new Color(0.90f, 0.58f, 0.21f) : new Color(0.32f, 0.69f, 0.88f);
+        }
+
+        private void PreviewConstruction(string kind)
+        {
+            previewBuilding = kind;
+            previewRotation = 0;
+            RenderTown();
+        }
+
+        private void RenderConstructionPreview(FarmTown town)
+        {
+            constructionActions.style.display = previewBuilding == null ? DisplayStyle.None : DisplayStyle.Flex;
+            if (previewBuilding == null || !town.Catalog.TryGetValue(previewBuilding, out TownBuildingOption option)) return;
+            bool hasSite = townSiteChoices.ContainsKey(townSitePicker.value ?? AutomaticSite);
+            bool valid = CanConstruct(town, previewBuilding, option);
+            string name = previewBuilding.Replace('_', ' ');
+            constructionPreview.text = $"{name} · {option.Price} coins · " +
+                (hasSite ? $"Snapped to {townSitePicker.value} · {previewRotation}°" : "Starter construction");
+            if (!valid) constructionPreview.text += " · Placement unavailable. Check the site and building requirements.";
+            rotateConstruction.SetEnabled(hasSite && !busy);
+            confirmConstruction.SetEnabled(valid);
+        }
+
+        private void ConfirmConstruction()
         {
             FarmTown town = farm?.Town;
-            if (town == null || !town.Catalog.TryGetValue(kind, out TownBuildingOption option) ||
-                !CanConstruct(town, kind, option)) return;
+            if (previewBuilding == null || town == null || !town.Catalog.TryGetValue(previewBuilding, out TownBuildingOption option) ||
+                !CanConstruct(town, previewBuilding, option)) return;
             townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite site);
-            pending = FarmCommand.BuildTown(farm.Revision, kind, site?.Site);
+            pending = FarmCommand.BuildTown(farm.Revision, previewBuilding, site?.Site, previewRotation);
+            previewBuilding = null;
             StartCoroutine(Run(pending));
         }
 
@@ -440,8 +572,9 @@ namespace FarmLand.Empire.Prototype
                 Material material = roadGeometry.GetComponent<Renderer>().sharedMaterial;
                 foreach (TownSite site in sites)
                 {
-                    if (!zones.ContainsKey(site.Zone)) zones.Add(site.Zone, zones.Count);
-                    string districtZone = site.District + site.Zone;
+                    string baseZone = site.BaseZone ?? site.Zone;
+                    if (!zones.ContainsKey(baseZone)) zones.Add(baseZone, zones.Count);
+                    string districtZone = site.District + baseZone;
                     positions.TryGetValue(districtZone, out int column);
                     positions[districtZone] = column + 1;
                     bool occupied = site.OccupiedBy != null;
@@ -450,7 +583,7 @@ namespace FarmLand.Empire.Prototype
                     marker.transform.SetParent(townSiteGeometry, false);
                     float height = occupied ? 0.42f : 0.08f;
                     marker.transform.localPosition = new Vector3(
-                        (site.District == "west" ? -3.8f : 0.4f) + column * 0.44f, height / 2, 3.8f + zones[site.Zone] * 0.34f);
+                        (site.District == "west" ? -3.8f : 0.4f) + column * 0.44f, height / 2, 3.8f + zones[baseZone] * 0.34f);
                     marker.transform.localScale = new Vector3(0.37f, height, 0.29f);
                     var renderer = marker.GetComponent<Renderer>();
                     renderer.sharedMaterial = material;
@@ -461,9 +594,21 @@ namespace FarmLand.Empire.Prototype
             townSiteChoices.TryGetValue(townSitePicker.value ?? AutomaticSite, out TownSite selected);
             foreach (var marker in townSceneSites)
             {
-                Color color = marker.Site.Site == selected?.Site ? new Color(1f, 0.76f, 0.25f)
+                bool preview = marker.Site.Site == selected?.Site && previewBuilding != null && marker.Site.OccupiedBy == null;
+                bool valid = preview && town.Catalog.TryGetValue(previewBuilding, out TownBuildingOption option) &&
+                    CanConstruct(town, previewBuilding, option);
+                var transform = marker.Collider.transform;
+                float height = preview || marker.Site.OccupiedBy != null ? 0.42f : 0.08f;
+                Vector3 position = transform.localPosition;
+                transform.localPosition = new Vector3(position.x, height / 2, position.z);
+                transform.localScale = new Vector3(0.37f, height, 0.25f);
+                transform.localRotation = Quaternion.Euler(0, preview ? previewRotation : marker.Site.Rotation, 0);
+                Color color = preview ? (valid ? new Color(0.32f, 0.78f, 0.84f) : new Color(0.84f, 0.35f, 0.33f))
+                    : marker.Site.Site == selected?.Site ? new Color(1f, 0.76f, 0.25f)
                     : marker.Site.OccupiedBy != null ? new Color(0.78f, 0.57f, 0.36f)
                     : marker.Site.Connected ? new Color(0.40f, 0.65f, 0.46f) : new Color(0.38f, 0.40f, 0.42f);
+                if (utilityNetworkPanel.value && !preview && marker.Site.Site != selected?.Site)
+                    color = NetworkSiteColor(town, marker.Site);
                 townSiteColors.SetColor("_Color", color);
                 townSiteColors.SetColor("_BaseColor", color);
                 marker.Renderer.SetPropertyBlock(townSiteColors);
@@ -498,8 +643,8 @@ namespace FarmLand.Empire.Prototype
             foreach (var choice in townSiteChoices)
             {
                 if (choice.Value.Site != selected.Site) continue;
-                selectingTownSite = false;
-                townSitePicker.value = choice.Key;
+                selectingTownSite = zoningBrush.value;
+                SelectOrPaintSite(selected, choice.Key);
                 RenderTown();
                 break;
             }
