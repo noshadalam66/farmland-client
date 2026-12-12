@@ -54,6 +54,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("fieldQueueEnabled")]
         public bool FieldQueueEnabled { get; private set; }
 
+        [JsonProperty("regionalWeather")] public FarmRegionalWeather RegionalWeather { get; private set; }
+        [JsonProperty("coastal")] public FarmCoastalActivity Coastal { get; private set; }
         [JsonProperty("cropBiome")] public string CropBiome { get; private set; }
         [JsonProperty("cropBiomeGrowthPercent")] public System.Collections.Generic.Dictionary<string, int> CropBiomeGrowthPercent { get; private set; }
 
@@ -108,6 +110,7 @@ namespace FarmLand.Empire.Networking
     {
         [JsonProperty("treatablePlots")] public int TreatablePlots { get; private set; }
         [JsonProperty("offlineExpenses")] public int OfflineExpenses { get; private set; }
+        [JsonProperty("shellfish")] public bool Shellfish { get; private set; }
         [JsonProperty("factoryBatches")] public int FactoryBatches { get; private set; }
         [JsonProperty("crops")] public int Crops { get; private set; }
         [JsonProperty("animalProducts")] public int AnimalProducts { get; private set; }
@@ -596,6 +599,26 @@ namespace FarmLand.Empire.Networking
         public int ExpectedYield { get; private set; } = 1;
     }
 
+    public sealed class FarmRegionalWeather
+    {
+        [JsonProperty("condition")] public string Condition { get; private set; }
+        [JsonProperty("growthPercent")] public int GrowthPercent { get; private set; }
+        [JsonProperty("changesAt")] public DateTimeOffset ChangesAt { get; private set; }
+    }
+
+    public sealed class FarmCoastalActivity
+    {
+        [JsonProperty("unlocked")] public bool Unlocked { get; private set; }
+        [JsonProperty("storm")] public bool Storm { get; private set; }
+        [JsonProperty("fishedToday")] public bool FishedToday { get; private set; }
+        [JsonProperty("fishingIncome")] public int FishingIncome { get; private set; }
+        [JsonProperty("shellfishOwned")] public bool ShellfishOwned { get; private set; }
+        [JsonProperty("shellfishReadyAt")] public DateTimeOffset? ShellfishReadyAt { get; private set; }
+        [JsonProperty("shellfishBuildPrice")] public int ShellfishBuildPrice { get; private set; }
+        [JsonProperty("shellfishSeedPrice")] public int ShellfishSeedPrice { get; private set; }
+        [JsonProperty("shellfishIncome")] public int ShellfishIncome { get; private set; }
+    }
+
     public sealed class FarmCommand
     {
         private FarmCommand(string action, int expectedRevision, string crop = null, string plotId = null, string species = null, Guid? animalId = null, Guid? partnerId = null, string building = null, string orderKey = null, string orderDate = null, string parcelCode = null, string industryCode = null, string townSite = null, string townBuildingId = null, string townZone = null, int? townRotation = null)
@@ -765,6 +788,11 @@ namespace FarmLand.Empire.Networking
 
         [JsonProperty("townRotation", NullValueHandling = NullValueHandling.Ignore)]
         public int? TownRotation { get; }
+
+        public static FarmCommand FishCoast(int revision) => new FarmCommand("fish_coast", revision);
+        public static FarmCommand BuildShellfishFarm(int revision) => new FarmCommand("build_shellfish_farm", revision);
+        public static FarmCommand SeedShellfish(int revision) => new FarmCommand("seed_shellfish", revision);
+        public static FarmCommand HarvestShellfish(int revision) => new FarmCommand("harvest_shellfish", revision);
 
         public static FarmCommand ZoneTownSite(int revision, string site, string zone) =>
             new FarmCommand("zone_town_site", revision, townSite: site, townZone: zone);
