@@ -587,3 +587,20 @@ Each published view displays its snapshot date in UTC.
   farm, world picker, livestock, market and settlement for the release record.
 - Open **Game info** on web to verify account instructions, release notes and
   issue reporting. Close the dialog using the keyboard and return to play.
+
+### Phase 22 controls and accessibility acceptance
+
+- In **More → Settings**, switch between Low, Medium, and High graphics
+  quality, then restart and confirm the choice is retained. Compare shadows
+  and anti-aliasing on native and WebGL builds.
+- Focus a navigation tab with the keyboard. Verify the default arrow keys,
+  change the previous and next shortcuts, and verify wrapping, Home and End,
+  and focus behavior. Text inputs should keep normal typing behavior.
+- On the farm scene, right-drag and scroll on desktop. On a touch device,
+  drag with two fingers to pan and pinch to zoom. Change sensitivity and
+  reset the camera. Verify taps and field selection still work, including
+  after canceling a gesture. Generated terrain keeps its map navigation.
+- Turn up the save sound and commit a farm action. Confirm that a successful
+  save has a sound and a written status. Mute the sound, enable high-contrast
+  status, and confirm the written result remains visible after another save.
+  Repeat after restarting and after switching English and Spanish.

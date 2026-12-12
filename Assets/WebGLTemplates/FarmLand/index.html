@@ -55,6 +55,7 @@
   <script>
     (() => {
       const canvas = document.getElementById("game");
+      canvas.addEventListener("contextmenu", event => event.preventDefault());
       const overlay = document.getElementById("loading");
       const status = document.getElementById("status");
       const progress = document.getElementById("progress");

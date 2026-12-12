@@ -32,7 +32,7 @@ namespace FarmLand.Empire.Editor
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             string assetPrefix = path.Substring(0, path.Length - ".unity".Length);
-            var camera = new GameObject("Isometric Camera", typeof(Camera)).GetComponent<Camera>();
+            var camera = new GameObject("Isometric Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
             camera.transform.SetPositionAndRotation(new Vector3(8, 8, -8), Quaternion.Euler(35.264f, -45, 0));
             camera.orthographic = true;
             camera.orthographicSize = 6;
@@ -41,6 +41,7 @@ namespace FarmLand.Empire.Editor
 
             var light = new GameObject("Sun", typeof(Light)).GetComponent<Light>();
             light.type = LightType.Directional;
+            light.shadows = LightShadows.Soft;
             light.transform.rotation = Quaternion.Euler(50, -30, 0);
 
             var fixedFarm = new GameObject("Fixed Farm");

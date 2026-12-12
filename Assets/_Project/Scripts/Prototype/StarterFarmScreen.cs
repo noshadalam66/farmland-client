@@ -48,6 +48,12 @@ namespace FarmLand.Empire.Prototype
         private readonly List<Action> localizedLabels = new List<Action>();
         private const string TouchTargetsPreference = "farmland.large_touch_targets";
         private const string FarmingGuidePreference = "farmland.show_farming_guide";
+        private const string PreviousTabKeyPreference = "farmland.previous_tab_key";
+        private const string NextTabKeyPreference = "farmland.next_tab_key";
+        private static readonly KeyCode[] PreviousTabKeys = { KeyCode.LeftArrow, KeyCode.A, KeyCode.Q };
+        private static readonly KeyCode[] NextTabKeys = { KeyCode.RightArrow, KeyCode.D, KeyCode.E };
+        private KeyCode previousTabKey;
+        private KeyCode nextTabKey;
         private Rect previousSafeArea;
         private Vector2 previousScreenSize;
         private Vector2 previousRootSize;
@@ -167,6 +173,11 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
+        private void OnDestroy()
+        {
+            if (savedCue != null) Destroy(savedCue);
+        }
+
         private void ConfigurationError()
         {
             signIn.SetEnabled(false);
@@ -177,6 +188,8 @@ namespace FarmLand.Empire.Prototype
         private void OnDisable()
         {
             StopAllCoroutines();
+            foreach (int pointer in new List<int>(cameraPointers.Keys)) ReleaseCameraPointer(pointer);
+            if (cueSource != null) cueSource.Stop();
             SignOut();
         }
 
@@ -245,6 +258,7 @@ namespace FarmLand.Empire.Prototype
             screenRoot = root;
             previousRootSize = Vector2.zero;
             root.Clear();
+            BindFarmCamera(root);
             localizedLabels.Clear();
             spanish = PlayerPrefs.GetString(LanguagePreference, "en") == "es";
             root.pickingMode = PickingMode.Position;
@@ -470,6 +484,7 @@ namespace FarmLand.Empire.Prototype
             BuildLeaderboardPanel();
             BuildFarmNavigation(panel, refresh);
             status = new Label();
+            status.AddToClassList("farmland-operation-status");
             status.style.whiteSpace = WhiteSpace.Normal;
             status.style.flexShrink = 0;
             panel.Add(status);
@@ -487,6 +502,8 @@ namespace FarmLand.Empire.Prototype
         {
             string[] tabs = { "Farm", "Animals", "Build", "Market", "More" };
             string[] spanishTabs = { "Granja", "Animales", "Construir", "Mercado", "Más" };
+            previousTabKey = PreviousTabKeys[Mathf.Clamp(PlayerPrefs.GetInt(PreviousTabKeyPreference), 0, PreviousTabKeys.Length - 1)];
+            nextTabKey = NextTabKeys[Mathf.Clamp(PlayerPrefs.GetInt(NextTabKeyPreference), 0, NextTabKeys.Length - 1)];
             farmPages = new VisualElement[tabs.Length];
             farmTabs = new Button[tabs.Length];
             farmNavigation = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
@@ -507,8 +524,8 @@ namespace FarmLand.Empire.Prototype
                 {
                     int destination = evt.keyCode switch
                     {
-                        KeyCode.LeftArrow => (index + farmTabs.Length - 1) % farmTabs.Length,
-                        KeyCode.RightArrow => (index + 1) % farmTabs.Length,
+                        var key when key == previousTabKey => (index + farmTabs.Length - 1) % farmTabs.Length,
+                        var key when key == nextTabKey => (index + 1) % farmTabs.Length,
                         KeyCode.Home => 0,
                         KeyCode.End => farmTabs.Length - 1,
                         _ => -1
@@ -558,6 +575,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildHelpAndSettings(VisualElement page, VisualElement panel)
         {
             const string FrameRatePreference = "farmland.frame_rate";
+            const string GraphicsPreference = "farmland.graphics_quality";
             var settings = new Foldout { value = false };
             BindLabel(value => settings.text = value, "Settings", "Ajustes");
             var touchTargets = new Toggle
@@ -591,6 +609,32 @@ namespace FarmLand.Empire.Prototype
                 ? DisplayStyle.Flex : DisplayStyle.None;
             BindLabel(value => frameRate.label = value, "Frame rate", "Fotogramas por segundo");
             settings.Add(frameRate);
+            int defaultQuality = Application.isMobilePlatform || Application.platform == RuntimePlatform.WebGLPlayer ? 0 : 1;
+            int quality = Mathf.Clamp(PlayerPrefs.GetInt(GraphicsPreference, defaultQuality), 0, 2);
+            var graphics = new DropdownField("Graphics quality", new List<string> { "Low", "Medium", "High" }, quality);
+            BindLabel(label =>
+            {
+                graphics.label = label;
+                graphics.choices = spanish
+                    ? new List<string> { "Baja", "Media", "Alta" }
+                    : new List<string> { "Low", "Medium", "High" };
+                graphics.SetValueWithoutNotify(graphics.choices[quality]);
+            }, "Graphics quality", "Calidad gráfica");
+            ApplyGraphicsQuality(quality);
+            graphics.RegisterValueChangedCallback(_ =>
+            {
+                if (graphics.index < 0) return;
+                quality = graphics.index;
+                ApplyGraphicsQuality(quality);
+                PlayerPrefs.SetInt(GraphicsPreference, quality);
+                PlayerPrefs.Save();
+            });
+            settings.Add(graphics);
+            AddAccessibilitySettings(settings, panel);
+            settings.Add(BuildTabKeySetting(PreviousTabKeyPreference, PreviousTabKeys,
+                "Previous tab key", "Tecla de pestaña anterior", key => previousTabKey = key));
+            settings.Add(BuildTabKeySetting(NextTabKeyPreference, NextTabKeys,
+                "Next tab key", "Tecla de pestaña siguiente", key => nextTabKey = key));
             page.Add(settings);
 
             var help = new Foldout { value = false };
@@ -609,6 +653,47 @@ namespace FarmLand.Empire.Prototype
             foreach (var item in instructions)
                 help.Add(LocalizedText(new Label { style = { whiteSpace = WhiteSpace.Normal } }, item.English, item.Spanish));
             page.Add(help);
+        }
+
+        private DropdownField BuildTabKeySetting(string preference, KeyCode[] keys,
+            string english, string spanishText, Action<KeyCode> apply)
+        {
+            int selected = Mathf.Clamp(PlayerPrefs.GetInt(preference), 0, keys.Length - 1);
+            var setting = new DropdownField { label = english };
+            BindLabel(label =>
+            {
+                setting.label = label;
+                var choices = new List<string>(keys.Length);
+                foreach (KeyCode key in keys)
+                {
+                    choices.Add(key switch
+                    {
+                        KeyCode.LeftArrow => Translate("Left arrow", "Flecha izquierda"),
+                        KeyCode.RightArrow => Translate("Right arrow", "Flecha derecha"),
+                        _ => key.ToString(),
+                    });
+                }
+                setting.choices = choices;
+                setting.SetValueWithoutNotify(choices[selected]);
+            }, english, spanishText);
+            setting.RegisterValueChangedCallback(_ =>
+            {
+                if (setting.index < 0) return;
+                selected = setting.index;
+                apply(keys[selected]);
+                PlayerPrefs.SetInt(preference, selected);
+                PlayerPrefs.Save();
+            });
+            return setting;
+        }
+
+        private static void ApplyGraphicsQuality(int quality)
+        {
+            QualitySettings.antiAliasing = quality == 2 ? 4 : quality == 1 ? 2 : 0;
+            QualitySettings.shadows = quality == 0 ? ShadowQuality.Disable
+                : quality == 1 ? ShadowQuality.HardOnly : ShadowQuality.All;
+            QualitySettings.shadowResolution = quality == 2 ? ShadowResolution.High : ShadowResolution.Low;
+            QualitySettings.shadowDistance = quality == 2 ? 60f : 25f;
         }
 
         private string Translate(string english, string spanishText) => spanish ? spanishText : english;
@@ -1581,6 +1666,7 @@ namespace FarmLand.Empire.Prototype
                     : "Could not confirm the action. Retry to check whether it saved.";
             }
 
+            if (command != null && result?.Succeeded == true) PlaySaveCue();
             busy = false;
             Render();
             if (refreshOnResume)
