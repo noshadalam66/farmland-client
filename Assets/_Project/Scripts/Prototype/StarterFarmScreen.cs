@@ -59,8 +59,6 @@ namespace FarmLand.Empire.Prototype
         private Vector2 previousRootSize;
 
         private const string LargeTextPreference = "farmland.large_text";
-        private const string AnalyticsPreference = "farmland.optional_analytics";
-        private bool reportedFarmOpened;
         private const double HudRefreshInterval = 0.25;
         private double nextHudRender;
         private double nextFieldConditionRefresh;
@@ -142,6 +140,7 @@ namespace FarmLand.Empire.Prototype
         private void OnEnable()
         {
             BuildScreen();
+            Application.logMessageReceived += NoteRuntimeException;
             if (cropMarker != null)
             {
                 starterCropVisual = cropMarker.GetComponent<PlotCropVisual>();
@@ -187,6 +186,7 @@ namespace FarmLand.Empire.Prototype
 
         private void OnDisable()
         {
+            Application.logMessageReceived -= NoteRuntimeException;
             StopAllCoroutines();
             foreach (int pointer in new List<int>(cameraPointers.Keys)) ReleaseCameraPointer(pointer);
             if (cueSource != null) cueSource.Stop();
@@ -196,6 +196,7 @@ namespace FarmLand.Empire.Prototype
         private void Update()
         {
             UpdateScreenSafeArea();
+            SampleClientUsage();
             double now = Time.realtimeSinceStartupAsDouble;
             if (session != null && now >= nextHudRender)
             {
@@ -286,6 +287,7 @@ namespace FarmLand.Empire.Prototype
             panel.EnableInClassList("farmland-touch-targets",
                 PlayerPrefs.GetInt(TouchTargetsPreference, Application.isMobilePlatform ? 1 : 0) != 0);
             var title = new Label("FarmLand Empire");
+            title.AddToClassList("farmland-title");
             panel.Add(title);
             var language = new DropdownField("Language / Idioma", new List<string> { "English", "Español" }, spanish ? 1 : 0);
             language.RegisterValueChangedCallback(_ =>
@@ -301,14 +303,13 @@ namespace FarmLand.Empire.Prototype
                 if (session != null) Render();
             });
             panel.Add(language);
-            var analytics = new Toggle { text = "Share optional usage counts", value = PlayerPrefs.GetInt(AnalyticsPreference, 0) != 0 };
-            analytics.RegisterValueChangedCallback(change =>
-            {
-                PlayerPrefs.SetInt(AnalyticsPreference, change.newValue ? 1 : 0);
-                PlayerPrefs.Save();
-            });
-            BindLabel(value => analytics.text = value, "Share optional usage counts", "Compartir estadísticas de uso opcionales");
+            var analytics = new Toggle { value = UsageCountsEnabled };
+            analytics.RegisterValueChangedCallback(change => ChangeUsageConsent(change.newValue));
+            BindLabel(value => analytics.text = value, "Share optional usage and diagnostics", "Compartir uso y diagnósticos opcionales");
             panel.Add(analytics);
+            panel.Add(LocalizedText(new Label { style = { whiteSpace = WhiteSpace.Normal } },
+                "Shares milestone counts, a frame-rate range, and whether a game error occurred.",
+                "Comparte recuentos de hitos, un intervalo de fotogramas por segundo y si ocurrió un error de juego."));
             var largeText = new Toggle { text = "Larger text", value = PlayerPrefs.GetInt(LargeTextPreference, 0) != 0 };
             BindLabel(value => largeText.text = value, "Larger text", "Texto más grande");
             panel.Add(largeText);
@@ -894,7 +895,7 @@ namespace FarmLand.Empire.Prototype
         private void SignOut()
         {
             session?.SignOut();
-            reportedFarmOpened = false;
+            ResetUsageSession();
             ShowFarmReturn(null);
             SetSupportReference(null);
             ClearTerrainView();
@@ -1669,7 +1670,18 @@ namespace FarmLand.Empire.Prototype
                     : "Could not confirm the action. Retry to check whether it saved.";
             }
 
-            if (command != null && result?.Succeeded == true) PlaySaveCue();
+            if (command != null && result?.Succeeded == true)
+            {
+                PlaySaveCue();
+                RecordUsageMilestone(command.Action switch
+                {
+                    "buy_starter_parcel" => "starter_parcel_acquired",
+                    "plant" or "plant_both" => "first_plant",
+                    "harvest" or "harvest_both" => "first_harvest",
+                    "sell" => "first_sale",
+                    _ => null
+                });
+            }
             busy = false;
             Render();
             if (refreshOnResume)
@@ -1704,23 +1716,6 @@ namespace FarmLand.Empire.Prototype
             yield return command == null ? api.Load(token, complete) : api.Submit(command, token, complete);
         }
 
-        private IEnumerator ReportFarmOpened()
-        {
-            string platform = Application.platform switch
-            {
-                RuntimePlatform.WebGLPlayer => "web",
-                RuntimePlatform.Android => "android",
-                RuntimePlatform.IPhonePlayer => "ios",
-                _ => null,
-            };
-            if (platform == null) yield break;
-
-            string token = null;
-            yield return session.GetToken(false, value => token = value);
-            if (token != null && session.SignedIn && PlayerPrefs.GetInt(AnalyticsPreference, 0) != 0)
-                yield return api.ReportFarmOpened(token, platform);
-        }
-
         private void ShowFarmReturn(FarmReturnSummary summary)
         {
             if (farmReturnPanel == null) return;
@@ -1745,11 +1740,7 @@ namespace FarmLand.Empire.Prototype
         private void ApplyState(FarmState state)
         {
             farm = state;
-            if (!reportedFarmOpened && PlayerPrefs.GetInt(AnalyticsPreference, 0) != 0)
-            {
-                reportedFarmOpened = true;
-                StartCoroutine(ReportFarmOpened());
-            }
+            RecordFarmUsage(state.ServerTime);
             SetSupportReference(null);
             receivedAt = Time.realtimeSinceStartupAsDouble;
             nextTownOrderRefresh = 0;
