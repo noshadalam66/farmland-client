@@ -558,6 +558,7 @@ namespace FarmLand.Empire.Prototype
         private void BuildHelpAndSettings(VisualElement page, VisualElement panel)
         {
             const string FrameRatePreference = "farmland.frame_rate";
+            const string GraphicsPreference = "farmland.graphics_quality";
             var settings = new Foldout { value = false };
             BindLabel(value => settings.text = value, "Settings", "Ajustes");
             var touchTargets = new Toggle
@@ -591,6 +592,27 @@ namespace FarmLand.Empire.Prototype
                 ? DisplayStyle.Flex : DisplayStyle.None;
             BindLabel(value => frameRate.label = value, "Frame rate", "Fotogramas por segundo");
             settings.Add(frameRate);
+            int defaultQuality = Application.isMobilePlatform || Application.platform == RuntimePlatform.WebGLPlayer ? 0 : 1;
+            int quality = Mathf.Clamp(PlayerPrefs.GetInt(GraphicsPreference, defaultQuality), 0, 2);
+            var graphics = new DropdownField("Graphics quality", new List<string> { "Low", "Medium", "High" }, quality);
+            BindLabel(label =>
+            {
+                graphics.label = label;
+                graphics.choices = spanish
+                    ? new List<string> { "Baja", "Media", "Alta" }
+                    : new List<string> { "Low", "Medium", "High" };
+                graphics.SetValueWithoutNotify(graphics.choices[quality]);
+            }, "Graphics quality", "Calidad gráfica");
+            ApplyGraphicsQuality(quality);
+            graphics.RegisterValueChangedCallback(_ =>
+            {
+                if (graphics.index < 0) return;
+                quality = graphics.index;
+                ApplyGraphicsQuality(quality);
+                PlayerPrefs.SetInt(GraphicsPreference, quality);
+                PlayerPrefs.Save();
+            });
+            settings.Add(graphics);
             page.Add(settings);
 
             var help = new Foldout { value = false };
@@ -609,6 +631,15 @@ namespace FarmLand.Empire.Prototype
             foreach (var item in instructions)
                 help.Add(LocalizedText(new Label { style = { whiteSpace = WhiteSpace.Normal } }, item.English, item.Spanish));
             page.Add(help);
+        }
+
+        private static void ApplyGraphicsQuality(int quality)
+        {
+            QualitySettings.antiAliasing = quality == 2 ? 4 : quality == 1 ? 2 : 0;
+            QualitySettings.shadows = quality == 0 ? ShadowQuality.Disable
+                : quality == 1 ? ShadowQuality.HardOnly : ShadowQuality.All;
+            QualitySettings.shadowResolution = quality == 2 ? ShadowResolution.High : ShadowResolution.Low;
+            QualitySettings.shadowDistance = quality == 2 ? 60f : 25f;
         }
 
         private string Translate(string english, string spanishText) => spanish ? spanishText : english;

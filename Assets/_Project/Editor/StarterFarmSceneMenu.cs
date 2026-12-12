@@ -41,6 +41,7 @@ namespace FarmLand.Empire.Editor
 
             var light = new GameObject("Sun", typeof(Light)).GetComponent<Light>();
             light.type = LightType.Directional;
+            light.shadows = LightShadows.Soft;
             light.transform.rotation = Quaternion.Euler(50, -30, 0);
 
             var fixedFarm = new GameObject("Fixed Farm");
