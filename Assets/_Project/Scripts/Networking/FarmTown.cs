@@ -34,6 +34,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("catalog", Required = Required.Always)]
         public Dictionary<string, TownBuildingOption> Catalog { get; private set; }
 
+        [JsonProperty("capacities")] public TownServiceCounts Capacities { get; private set; }
+
         [JsonProperty("served")]
         public TownServiceCounts Served { get; private set; }
 
@@ -54,6 +56,8 @@ namespace FarmLand.Empire.Networking
         [JsonProperty("district")] public string District { get; private set; }
         [JsonProperty("connected")] public bool Connected { get; private set; }
         [JsonProperty("occupiedBy")] public string OccupiedBy { get; private set; }
+        [JsonProperty("baseZone")] public string BaseZone { get; private set; }
+        [JsonProperty("rotation")] public int Rotation { get; private set; }
         [JsonProperty("bridgeOnly")] public bool BridgeOnly { get; private set; }
     }
 

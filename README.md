@@ -604,3 +604,19 @@ Each published view displays its snapshot date in UTC.
   save has a sound and a written status. Mute the sound, enable high-contrast
   status, and confirm the written result remains visible after another save.
   Repeat after restarting and after switching English and Spanish.
+
+### Phase 23 city planning
+
+In **Build → Settlement**, select a site from the district map or in the
+scene. Turn on **Zoning brush**, choose a zone, and tap vacant connected
+sites to apply it. Choose **default** to restore a site's original zone.
+The bridge crossing and occupied sites keep their existing zoning.
+
+Choose a building to preview its snapped placement and cost. Use
+**Rotate 90°** on a selected site, then confirm to commit the building
+and its orientation. **Roads and utilities** shows district road access
+and settlement-wide water, power, and sewage capacity against housing
+demand. Opening it colors the site markers to show connection and capacity.
+
+Deploy database migration 000064 before the matching API. Older layouts
+use their original site zoning and a zero-degree orientation.
