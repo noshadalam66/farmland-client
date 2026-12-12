@@ -620,3 +620,15 @@ demand. Opening it colors the site markers to show connection and capacity.
 
 Deploy database migration 000064 before the matching API. Older layouts
 use their original site zoning and a zero-degree orientation.
+
+### Phase 24 regional gameplay
+
+Open a world in a configured region to see its simulated forecast in the
+farm tab. Regional hazards slow newly planted crops without disturbing
+already saved timers. In a coastal world with an owned starter parcel,
+open **Coastal activities** to fish and sell once per UTC day, or build a
+shellfish farm and seed and sell batches. Storm days pause fishing and
+seeding. A ready shellfish batch remains available to harvest.
+
+The Pacifica Coast option appears in the region picker when the matching
+terrain sources and catalog entry are deployed.

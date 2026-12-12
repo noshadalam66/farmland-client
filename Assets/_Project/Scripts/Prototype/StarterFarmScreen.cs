@@ -204,6 +204,7 @@ namespace FarmLand.Empire.Prototype
             }
             RefreshDisconnectedFarm();
             RefreshExpiredTownOrders();
+            RefreshRegionalForecast();
             RefreshFieldCondition();
             RefreshPoultryAutomation();
             RefreshFactoryFreshness();
@@ -397,6 +398,7 @@ namespace FarmLand.Empire.Prototype
             cropDetails = new Label();
             cropDetails.style.whiteSpace = WhiteSpace.Normal;
             controls.Add(cropDetails);
+            BuildRegionalPanel();
             cropProgress = new ProgressBar { lowValue = 0, highValue = 100, title = "Growth 0%" };
             cropProgress.style.display = DisplayStyle.None;
             controls.Add(cropProgress);
@@ -1013,6 +1015,7 @@ namespace FarmLand.Empire.Prototype
             plantBoth.SetEnabled(CanWorkBothPlots(false));
             harvestBoth.SetEnabled(CanWorkBothPlots(true));
             RenderCropDetails(emptyPlot, selectedCrop);
+            RenderRegionalPanel();
             cropProgress.style.display = selected == null ? DisplayStyle.None : DisplayStyle.Flex;
             if (selected != null)
             {
@@ -1728,6 +1731,7 @@ namespace FarmLand.Empire.Prototype
                 if (summary.AnimalProducts > 0) items.Add($"Animals with products ready: {summary.AnimalProducts}");
                 if (summary.Offspring) items.Add("Offspring ready to collect");
                 if (summary.Flour) items.Add("Flour ready to collect");
+                if (summary.Shellfish) items.Add(Translate("Shellfish ready to harvest", "Mariscos listos para cosechar"));
                 if (summary.FactoryBatches > 0) items.Add($"Factory batches ready: {summary.FactoryBatches}");
                 if (summary.BreadBatches > 0) items.Add($"Bread batches ready: {summary.BreadBatches}");
                 if (summary.TreatablePlots > 0) items.Add($"Growing fields with active pests: {summary.TreatablePlots}");
@@ -1840,6 +1844,13 @@ namespace FarmLand.Empire.Prototype
                 "town_service_max_tier" => Translate("This service building is already fully upgraded.", "Este edificio de servicios ya tiene el nivel máximo."),
                 "town_requires_cottage" => Translate("Build a cottage before adding this building.", "Construye una casa de campo antes de añadir este edificio."),
                 "town_requires_building" => Translate("Build the required settlement facility first.", "Construye primero la instalación necesaria del asentamiento."),
+                "coast_required" => Translate("Own a starter parcel in a coastal world to use this activity.", "Compra una parcela inicial en un mundo costero para usar esta actividad."),
+                "coastal_storm" => Translate("The coast is closed during the storm.", "La costa está cerrada durante la tormenta."),
+                "fishing_limit" => Translate("You have already fished today. Return after midnight UTC.", "Ya pescaste hoy. Vuelve después de medianoche UTC."),
+                "shellfish_farm_owned" => Translate("You already own a shellfish farm.", "Ya tienes una granja de mariscos."),
+                "shellfish_farm_required" => Translate("Build a shellfish farm first.", "Construye primero una granja de mariscos."),
+                "shellfish_in_progress" => Translate("Harvest the current batch before seeding another.", "Cosecha el lote actual antes de sembrar otro."),
+                "shellfish_not_ready" => Translate("The shellfish are still growing.", "Los mariscos aún están creciendo."),
                 "town_site_required" => Translate("Choose a vacant construction site.", "Elige un terreno de construcción libre."),
                 "town_site_invalid" => Translate("This building requires a different zone.", "Este edificio requiere otro tipo de zona."),
                 "town_site_occupied" => Translate("The construction site is already occupied.", "El terreno de construcción ya está ocupado."),
