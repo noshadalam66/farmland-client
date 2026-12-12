@@ -21,3 +21,9 @@
 .farmland-touch-targets .unity-text-field__input {
     min-height: 44px;
 }
+
+.farmland-high-contrast .farmland-operation-status {
+    color: #ffffff;
+    background-color: #101610;
+    -unity-font-style: bold;
+}

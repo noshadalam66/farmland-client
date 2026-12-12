@@ -32,7 +32,7 @@ namespace FarmLand.Empire.Editor
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             string assetPrefix = path.Substring(0, path.Length - ".unity".Length);
-            var camera = new GameObject("Isometric Camera", typeof(Camera)).GetComponent<Camera>();
+            var camera = new GameObject("Isometric Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
             camera.transform.SetPositionAndRotation(new Vector3(8, 8, -8), Quaternion.Euler(35.264f, -45, 0));
             camera.orthographic = true;
             camera.orthographicSize = 6;

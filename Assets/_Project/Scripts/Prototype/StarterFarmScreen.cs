@@ -173,6 +173,11 @@ namespace FarmLand.Empire.Prototype
             }
         }
 
+        private void OnDestroy()
+        {
+            if (savedCue != null) Destroy(savedCue);
+        }
+
         private void ConfigurationError()
         {
             signIn.SetEnabled(false);
@@ -183,6 +188,8 @@ namespace FarmLand.Empire.Prototype
         private void OnDisable()
         {
             StopAllCoroutines();
+            foreach (int pointer in new List<int>(cameraPointers.Keys)) ReleaseCameraPointer(pointer);
+            if (cueSource != null) cueSource.Stop();
             SignOut();
         }
 
@@ -251,6 +258,7 @@ namespace FarmLand.Empire.Prototype
             screenRoot = root;
             previousRootSize = Vector2.zero;
             root.Clear();
+            BindFarmCamera(root);
             localizedLabels.Clear();
             spanish = PlayerPrefs.GetString(LanguagePreference, "en") == "es";
             root.pickingMode = PickingMode.Position;
@@ -476,6 +484,7 @@ namespace FarmLand.Empire.Prototype
             BuildLeaderboardPanel();
             BuildFarmNavigation(panel, refresh);
             status = new Label();
+            status.AddToClassList("farmland-operation-status");
             status.style.whiteSpace = WhiteSpace.Normal;
             status.style.flexShrink = 0;
             panel.Add(status);
@@ -621,6 +630,7 @@ namespace FarmLand.Empire.Prototype
                 PlayerPrefs.Save();
             });
             settings.Add(graphics);
+            AddAccessibilitySettings(settings, panel);
             settings.Add(BuildTabKeySetting(PreviousTabKeyPreference, PreviousTabKeys,
                 "Previous tab key", "Tecla de pestaña anterior", key => previousTabKey = key));
             settings.Add(BuildTabKeySetting(NextTabKeyPreference, NextTabKeys,
@@ -1656,6 +1666,7 @@ namespace FarmLand.Empire.Prototype
                     : "Could not confirm the action. Retry to check whether it saved.";
             }
 
+            if (command != null && result?.Succeeded == true) PlaySaveCue();
             busy = false;
             Render();
             if (refreshOnResume)
